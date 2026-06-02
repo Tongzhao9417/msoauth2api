@@ -1,0 +1,3180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Outlook - 微软邮箱管理</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230078d4'><path d='M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z'/></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0078d4',
+                        'primary-dark': '#106ebe',
+                        'primary-light': '#deecf9',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: #f1f5f9; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* 自定义复选框样式 - 借鉴 Microsoft-Email-Manager */
+        .custom-checkbox {
+            position: relative;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .custom-checkbox input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        .custom-checkbox .checkbox-icon {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #cbd5e1;
+            border-radius: 4px;
+            background: white;
+            transition: all 0.2s ease;
+        }
+
+        .custom-checkbox input:checked + .checkbox-icon {
+            background: #0078d4;
+            border-color: #0078d4;
+        }
+
+        .custom-checkbox input:checked + .checkbox-icon::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 6px;
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        .custom-checkbox input:disabled + .checkbox-icon {
+            background: #f1f5f9;
+            border-color: #e2e8f0;
+            cursor: not-allowed;
+        }
+
+        .custom-checkbox input:disabled:checked + .checkbox-icon {
+            background: #94a3b8;
+            border-color: #94a3b8;
+        }
+
+        .custom-checkbox input:focus + .checkbox-icon {
+            box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.1);
+        }
+
+        /* 借鉴 Microsoft-Email-Manager 的样式 */
+        .sidebar-nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            color: #64748b;
+            border-radius: 8px;
+            transition: all 0.2s;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+        .sidebar-nav-item:hover {
+            background: #f1f5f9;
+            color: #334155;
+        }
+        .sidebar-nav-item.active {
+            background: linear-gradient(135deg, #0078d4 0%, #106ebe 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(0, 120, 212, 0.3);
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            transition: all 0.2s;
+        }
+        .stat-card:hover {
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            transform: translateY(-2px);
+        }
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(135deg, #0078d4 0%, #106ebe 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .mailbox-card {
+            background: white;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            padding: 16px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .mailbox-card:hover {
+            border-color: #94a3b8;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+            transform: translateY(-2px);
+        }
+        .mailbox-card.ring-2 {
+            border-color: #0078d4;
+        }
+
+        .email-item {
+            background: white;
+            padding: 16px 20px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .email-item:hover {
+            background: #f8fafc;
+        }
+        .email-item.selected {
+            background: linear-gradient(90deg, rgba(0,120,212,0.06) 0%, rgba(0,120,212,0.02) 100%);
+            border-left: 3px solid #0078d4;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0078d4 0%, #106ebe 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary:hover {
+            box-shadow: 0 4px 12px rgba(0, 120, 212, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #475569;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+            cursor: pointer;
+        }
+        .btn-secondary:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-danger:hover {
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-warning:hover {
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        /* 行数截断 */
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* 多选按钮样式 - 未激活 */
+        .btn-multiselect {
+            background: white;
+            color: #64748b;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: 2px solid #e2e8f0;
+            cursor: pointer;
+        }
+        .btn-multiselect:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(100, 116, 139, 0.15);
+        }
+        .btn-multiselect:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 多选按钮样式 - 激活 */
+        .btn-multiselect-active {
+            background: linear-gradient(135deg, #0078d4 0%, #106ebe 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: 2px solid #0078d4;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0, 120, 212, 0.35);
+        }
+        .btn-multiselect-active:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 120, 212, 0.4);
+        }
+        .btn-multiselect-active:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 底部浮动操作栏 */
+        .batch-action-bar {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 16px 28px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            z-index: 40;
+            border: 1px solid #e2e8f0;
+        }
+
+        .batch-action-bar-enter {
+            transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .batch-action-bar-enter-start {
+            opacity: 0;
+            transform: translateX(-50%) translateY(16px);
+        }
+
+        .batch-action-bar-enter-end {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .batch-action-bar-leave {
+            transition: opacity 0.2s ease-in, transform 0.2s ease-in;
+        }
+
+        .batch-action-bar-leave-start {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .batch-action-bar-leave-end {
+            opacity: 0;
+            transform: translateX(-50%) translateY(16px);
+        }
+
+        .batch-action-bar .selected-count {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #0078d4;
+            min-width: 80px;
+        }
+
+        .batch-action-bar .action-divider {
+            width: 1px;
+            height: 24px;
+            background: #e2e8f0;
+        }
+
+        /* 邮件项多选模式样式优化 */
+        .email-item.batch-mode-unselected {
+            opacity: 0.6;
+        }
+
+        .email-item.batch-mode-selected {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            border-color: #0078d4;
+            box-shadow: 0 2px 8px rgba(0, 120, 212, 0.15);
+        }
+
+        /* 固定顶部区域样式 */
+        .sticky-top-wrapper {
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: box-shadow 0.3s ease;
+        }
+
+        .sticky-top-wrapper.stuck {
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: #0078d4;
+            box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.1);
+        }
+
+        .tag-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .page-enter {
+            animation: pageEnter 0.3s ease-out;
+        }
+        @keyframes pageEnter {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen" x-data="app()" x-init="init()">
+    <div class="flex h-screen overflow-hidden">
+        <!-- 左侧导航栏 -->
+        <aside class="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm flex-shrink-0">
+            <!-- Logo -->
+            <div class="p-5 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center shadow-lg shadow-primary/20">
+                        <i class="fas fa-envelope text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-slate-800">Easy Outlook</h1>
+                        <p class="text-xs text-slate-400">微软邮箱管理</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 导航菜单 -->
+            <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+                <div class="sidebar-nav-item" :class="currentPage === 'dashboard' ? 'active' : ''" @click="switchPage('dashboard')">
+                    <i class="fas fa-th-large w-5"></i>
+                    <span>账户看板</span>
+                </div>
+                <div class="sidebar-nav-item" :class="currentPage === 'mailboxes' ? 'active' : ''" @click="switchPage('mailboxes')">
+                    <i class="fas fa-inbox w-5"></i>
+                    <span>邮箱管理</span>
+                </div>
+                <div class="sidebar-nav-item" :class="currentPage === 'emails' ? 'active' : ''" @click="switchPage('emails')">
+                    <i class="fas fa-envelope-open w-5"></i>
+                    <span>邮件列表</span>
+                </div>
+                <div class="sidebar-nav-item" :class="currentPage === 'compose' ? 'active' : ''" @click="switchPage('compose')">
+                    <i class="fas fa-paper-plane w-5"></i>
+                    <span>发送邮件</span>
+                </div>
+                <div class="sidebar-nav-item" :class="currentPage === 'batch' ? 'active' : ''" @click="switchPage('batch')">
+                    <i class="fas fa-upload w-5"></i>
+                    <span>批量导入</span>
+                </div>
+                <div class="sidebar-nav-item" :class="currentPage === 'settings' ? 'active' : ''" @click="switchPage('settings')">
+                    <i class="fas fa-cog w-5"></i>
+                    <span>系统设置</span>
+                </div>
+            </nav>
+
+            <!-- 底部信息 -->
+            <div class="p-4 border-t border-slate-100">
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                    <span>v3.0</span>
+                    <a href="https://github.com/hmhm2022/msOauth2api" target="_blank" class="hover:text-primary">
+                        <i class="fab fa-github"></i> GitHub
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 overflow-y-auto scrollbar-thin">
+            <!-- 页面头部 -->
+            <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+                <div class="px-6 py-4 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-semibold text-slate-800" x-text="pageTitle"></h2>
+                        <p class="text-sm text-slate-500 mt-0.5" x-text="pageDescription"></p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <template x-if="selectedMailbox">
+                            <div @click="copyToClipboard(selectedMailbox.email)" title="点击复制邮箱地址" class="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-lg cursor-pointer hover:bg-primary/15 transition">
+                                <i class="fas fa-user-circle text-primary"></i>
+                                <span class="text-sm font-medium text-primary" x-text="selectedMailbox?.email || ''"></span>
+                                <button @click.stop="clearSelectedMailbox()" class="text-slate-400 hover:text-slate-600 ml-2">
+                                    <i class="fas fa-times text-xs"></i>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 页面内容 -->
+            <div class="p-6">
+                <!-- 账户看板页面 -->
+                <div x-show="currentPage === 'dashboard'" x-cloak class="page-enter">
+                    <!-- 统计卡片 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 mb-6">
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">邮箱总数</p>
+                                    <p class="stat-value" x-text="mailboxes.length"></p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+                                    <i class="fas fa-users text-blue-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">Graph API</p>
+                                    <p class="stat-value" x-text="mailboxes.filter(m => m.apiType === 'graph').length"></p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center">
+                                    <i class="fas fa-plug text-green-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">IMAP</p>
+                                    <p class="stat-value" x-text="mailboxes.filter(m => m.apiType === 'imap').length"></p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center">
+                                    <i class="fas fa-server text-orange-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">待检测</p>
+                                    <p class="stat-value" x-text="mailboxes.filter(m => m.apiType === 'unknown').length"></p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center">
+                                    <i class="fas fa-question text-slate-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">RT 正常</p>
+                                    <p class="stat-value" x-text="rtHealthyCount"></p>
+                                    <p class="text-xs text-slate-500 mt-1">距到期超过 7 天</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
+                                    <i class="fas fa-circle-check text-emerald-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">RT 临期</p>
+                                    <p class="stat-value" x-text="rtExpiringCount"></p>
+                                    <p class="text-xs text-slate-500 mt-1">7 天内建议处理</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center">
+                                    <i class="fas fa-hourglass-half text-amber-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">RT 异常</p>
+                                    <p class="stat-value" x-text="rtRiskCount"></p>
+                                    <p class="text-xs text-slate-500 mt-1">已过期或状态未知</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-rose-100 flex items-center justify-center">
+                                    <i class="fas fa-triangle-exclamation text-rose-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 快捷操作 -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6">
+                        <h3 class="font-semibold text-slate-800 mb-4 flex items-center gap-2">
+                            <i class="fas fa-bolt text-yellow-500"></i>
+                            快捷操作
+                        </h3>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <button @click="showAddModal = true" class="flex flex-col items-center gap-2 p-4 rounded-xl border border-slate-200 hover:border-primary hover:bg-primary/5 transition">
+                                <div class="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                                    <i class="fas fa-plus text-blue-600"></i>
+                                </div>
+                                <span class="text-sm text-slate-600">添加邮箱</span>
+                            </button>
+                            <button @click="switchPage('batch')" class="flex flex-col items-center gap-2 p-4 rounded-xl border border-slate-200 hover:border-primary hover:bg-primary/5 transition">
+                                <div class="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                                    <i class="fas fa-upload text-purple-600"></i>
+                                </div>
+                                <span class="text-sm text-slate-600">批量导入</span>
+                            </button>
+                            <button @click="detectAllApiTypes()" class="flex flex-col items-center gap-2 p-4 rounded-xl border border-slate-200 hover:border-primary hover:bg-primary/5 transition">
+                                <div class="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+                                    <i class="fas fa-sync-alt text-green-600"></i>
+                                </div>
+                                <span class="text-sm text-slate-600">检测类型</span>
+                            </button>
+                            <button @click="exportMailboxes()" class="flex flex-col items-center gap-2 p-4 rounded-xl border border-slate-200 hover:border-primary hover:bg-primary/5 transition">
+                                <div class="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+                                    <i class="fas fa-download text-orange-600"></i>
+                                </div>
+                                <span class="text-sm text-slate-600">导出配置</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 邮箱列表 -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-semibold text-slate-800 flex items-center gap-2">
+                                <i class="fas fa-inbox text-primary"></i>
+                                邮箱列表
+                            </h3>
+                            <div class="flex items-center gap-2">
+                                <input type="text" x-model="searchQuery" placeholder="搜索邮箱..." class="form-input w-64 text-sm">
+                            </div>
+                        </div>
+
+                        <!-- 选中邮箱显示 -->
+                        <div x-show="selectedMailbox" class="mb-4 p-4 bg-primary/5 rounded-xl border border-primary/20">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                                        <i class="fas fa-user-circle text-primary text-lg"></i>
+                                    </div>
+                                    <div>
+                                        <p class="font-semibold text-slate-800" x-text="selectedMailbox?.email || ''"></p>
+                                        <p class="text-sm text-slate-500">
+                                            <span x-text="emails.length"></span> 封邮件 ·
+                                            <span x-text="selectedFolder === 'INBOX' ? '收件箱' : '垃圾箱'"></span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <button @click="openMailboxEmails(selectedMailbox)" class="btn-primary text-sm">
+                                    <i class="fas fa-arrow-right mr-1"></i>查看邮件
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                            <template x-for="mailbox in filteredMailboxes" :key="mailbox.email">
+                                <div class="mailbox-card relative" :class="selectedMailbox?.email === mailbox.email ? 'ring-2 ring-primary shadow-lg' : ''" @click="selectMailbox(mailbox)">
+                                    <div class="absolute top-3 right-3" :class="selectedMailbox?.email === mailbox.email ? 'text-primary' : 'opacity-0 group-hover:opacity-100'">
+                                        <i class="fas fa-check-circle"></i>
+                                    </div>
+                                    <div class="flex items-center gap-3 mb-3">
+                                        <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-sm"
+                                             :class="getApiTypeDisplay(mailbox.apiType).iconClass">
+                                            <i class="fas fa-envelope text-white"></i>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="font-medium text-slate-800 text-sm truncate" x-text="mailbox.email"></p>
+                                            <p class="text-xs" :class="getApiTypeDisplay(mailbox.apiType).textClass" x-text="getApiTypeDisplay(mailbox.apiType).label"></p>
+                                        </div>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="tag-badge text-xs" :class="mailbox.group ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-600'" x-text="mailbox.group || '默认'"></span>
+                                            <span class="tag-badge text-xs font-medium" :class="getRTStatusDisplay(mailbox).badgeClass" :title="`刷新时间：${formatRTObtainedAt(mailbox)}`" x-text="`RT ${getRTStatusDisplay(mailbox).label}`"></span>
+                                        </div>
+                                        <div class="flex items-center justify-between">
+                                            <div class="flex items-center gap-1">
+                                                <button @click.stop="refreshRT(mailbox)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 hover:text-emerald-800 transition text-xs" title="刷新 RT">
+                                                    <i class="fas fa-rotate-right text-[10px]"></i>
+                                                    <span>刷新 RT</span>
+                                                </button>
+                                                <button @click.stop="copyEmail(mailbox)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition" title="复制邮箱">
+                                                    <i class="fas fa-copy text-xs"></i>
+                                                </button>
+                                            </div>
+                                            <button @click.stop="deleteMailbox(mailbox)" class="text-slate-400 hover:text-red-500 transition p-1.5 rounded-lg hover:bg-red-50" title="删除">
+                                                <i class="fas fa-trash-alt text-xs"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div x-show="filteredMailboxes.length === 0" class="text-center py-12 text-slate-400">
+                            <i class="fas fa-inbox text-4xl mb-3"></i>
+                            <p>暂无邮箱数据</p>
+                            <button @click="showAddModal = true" class="btn-primary mt-4">添加第一个邮箱</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 邮箱管理页面 -->
+                <div x-show="currentPage === 'mailboxes'" x-cloak class="page-enter">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-semibold text-slate-800">邮箱账户管理</h3>
+                            <div class="flex gap-2">
+                                <!-- 视图切换 -->
+                                <div class="flex gap-1 bg-slate-100 rounded-lg p-1">
+                                    <button @click="currentViewMode = 'list'" :class="currentViewMode === 'list' ? 'bg-white shadow-sm' : 'text-slate-500'" class="px-3 py-1.5 rounded text-sm transition">
+                                        <i class="fas fa-list mr-1"></i>列表
+                                    </button>
+                                    <button @click="currentViewMode = 'grouped'; saveToStorage()" :class="currentViewMode === 'grouped' ? 'bg-white shadow-sm' : 'text-slate-500'" class="px-3 py-1.5 rounded text-sm transition">
+                                        <i class="fas fa-layer-group mr-1"></i>分组
+                                    </button>
+                                </div>
+                                <!-- 批量操作按钮 -->
+                                <button @click="toggleMailboxBatchMode()" :class="mailboxBatchMode ? 'bg-red-100 text-red-600 border-red-300' : 'btn-secondary'" class="px-3 py-1.5 rounded-lg border text-sm transition">
+                                    <i class="fas fa-check-double mr-1"></i>
+                                    <span x-text="mailboxBatchMode ? '取消多选' : '多选'"></span>
+                                </button>
+                                <button @click="openGroupManager()" class="btn-secondary">
+                                    <i class="fas fa-folder mr-2"></i>管理分组
+                                </button>
+                                <button @click="showAddModal = true" class="btn-primary">
+                                    <i class="fas fa-plus mr-2"></i>添加邮箱
+                                </button>
+                                <button @click="switchPage('batch')" class="btn-primary">
+                                    <i class="fas fa-upload mr-2"></i>批量导入
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 搜索和过滤 -->
+                        <div class="flex gap-3 mb-4">
+                            <input type="text" x-model="searchQuery" placeholder="搜索邮箱地址..." class="form-input flex-1">
+                            <select x-model="filterApiType" class="form-input w-40">
+                                <option value="">全部类型</option>
+                                <option value="graph">Graph API</option>
+                                <option value="imap">IMAP</option>
+                                <option value="unknown">待检测</option>
+                            </select>
+                            <select x-model="filterGroup" class="form-input w-40">
+                                <option value="">全部分组</option>
+                                <option value="默认">默认</option>
+                                <template x-for="group in orderedCustomGroups" :key="group">
+                                    <option :value="group" x-text="group"></option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <!-- 列表视图 -->
+                        <div x-show="currentViewMode === 'list'" class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full">
+                                <thead>
+                                    <tr class="bg-slate-50">
+                                        <th class="py-3 px-4 w-10">
+                                            <label x-show="mailboxBatchMode" class="custom-checkbox" @click.stop>
+                                                <input type="checkbox"
+                                                       :checked="allFilteredMailboxesSelected"
+                                                       @change.stop="allFilteredMailboxesSelected ? deselectAllMailboxes() : selectAllMailboxes()">
+                                                <span class="checkbox-icon"></span>
+                                            </label>
+                                        </th>
+                                        <th class="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">邮箱地址</th>
+                                        <th class="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">API 类型</th>
+                                        <th class="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">分组</th>
+                                        <th class="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">RT 状态</th>
+                                        <th class="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider w-48">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="mailbox in filteredMailboxes" :key="mailbox.email">
+                                        <tr class="border-t border-slate-100 hover:bg-slate-50/80 transition"
+                                            :class="(selectedMailbox?.email === mailbox.email ? 'bg-primary/5' : '') + (isMailboxSelected(mailbox) ? ' bg-blue-50' : '')"
+                                            @click="mailboxBatchMode ? toggleMailboxSelection(mailbox) : selectMailbox(mailbox)">
+                                            <td class="py-3 px-4">
+                                                <label x-show="mailboxBatchMode" class="custom-checkbox" @click.stop>
+                                                    <input type="checkbox"
+                                                           :checked="isMailboxSelected(mailbox)"
+                                                           @change.stop="toggleMailboxSelection(mailbox)">
+                                                    <span class="checkbox-icon"></span>
+                                                </label>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="w-9 h-9 rounded-lg flex items-center justify-center"
+                                                         :class="getApiTypeDisplay(mailbox.apiType).iconClass">
+                                                        <i class="fas fa-envelope text-white text-sm"></i>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-sm font-medium text-slate-800" x-text="mailbox.email"></p>
+                                                        <p class="text-xs text-slate-400" x-text="getGroupDisplayName(mailbox.group)"></p>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <span class="tag-badge text-xs"
+                                                      :class="getApiTypeDisplay(mailbox.apiType).badgeClass"
+                                                      x-text="getApiTypeDisplay(mailbox.apiType).label"></span>
+                                            </td>
+                                            <td class="py-3 px-4 relative" x-data="{ showGroupDropdown: false }">
+                                                <button @click.stop="showGroupDropdown = !showGroupDropdown"
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-800 transition text-sm">
+                                                    <i class="fas fa-folder text-xs"></i>
+                                                    <span x-text="mailbox.group || '默认'"></span>
+                                                    <i class="fas fa-chevron-down text-xs"></i>
+                                                </button>
+
+                                                <!-- 内联下拉菜单 -->
+                                                <div x-show="showGroupDropdown"
+                                                     @click.away="showGroupDropdown = false"
+                                                     x-transition:enter="transition ease-out duration-100"
+                                                     x-transition:enter-start="opacity-0 scale-95"
+                                                     x-transition:enter-end="opacity-100 scale-100"
+                                                     x-transition:leave="transition ease-in duration-75"
+                                                     x-transition:leave-start="opacity-100 scale-100"
+                                                     x-transition:leave-end="opacity-0 scale-95"
+                                                     class="absolute left-0 top-full mt-1 bg-white rounded-lg shadow-lg border border-slate-200 py-2 z-20 min-w-[180px]"
+                                                     style="max-height: 300px; overflow-y: auto;">
+                                                    <button @click.stop="changeMailboxGroup(mailbox, ''); showGroupDropdown = false"
+                                                            class="w-full text-left px-4 py-2 hover:bg-slate-50 text-sm text-slate-700 flex items-center justify-between">
+                                                        <span>默认</span>
+                                                        <i x-show="!mailbox.group" class="fas fa-check text-primary text-xs"></i>
+                                                    </button>
+                                                    <template x-for="group in orderedCustomGroups" :key="group">
+                                                        <button @click.stop="changeMailboxGroup(mailbox, group); showGroupDropdown = false"
+                                                                class="w-full text-left px-4 py-2 hover:bg-slate-50 text-sm text-slate-700 flex items-center justify-between">
+                                                            <div class="flex items-center gap-2">
+                                                                <div class="w-2 h-2 rounded-full" :style="`background: ${groupMeta.find(g => g.name === group)?.color || '#6366f1'}`"></div>
+                                                                <span x-text="group"></span>
+                                                            </div>
+                                                            <i x-show="mailbox.group === group" class="fas fa-check text-primary text-xs"></i>
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <div class="flex flex-col gap-1">
+                                                    <span class="tag-badge text-xs w-fit"
+                                                          :class="getRTStatusDisplay(mailbox).badgeClass"
+                                                          :title="`刷新时间：${formatRTObtainedAt(mailbox)}`"
+                                                          x-text="getRTStatusDisplay(mailbox).label"></span>
+                                                    <p class="text-xs text-slate-400" x-text="formatRTExpiry(mailbox)"></p>
+                                                </div>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <div class="flex items-center gap-1">
+                                                    <button @click.stop="openMailboxEmails(mailbox)" class="p-2 rounded-lg hover:bg-blue-100 text-blue-600 transition" title="查看邮件">
+                                                        <i class="fas fa-envelope-open text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="refreshRT(mailbox)" class="p-2 rounded-lg hover:bg-emerald-100 text-emerald-600 transition" title="刷新 RT">
+                                                        <i class="fas fa-rotate-right text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="copyEmail(mailbox)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition" title="复制邮箱">
+                                                        <i class="fas fa-copy text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="viewCredentials(mailbox)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition" title="查看凭据">
+                                                        <i class="fas fa-key text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="deleteMailbox(mailbox)" class="p-2 rounded-lg hover:bg-red-100 text-red-500 transition" title="删除">
+                                                        <i class="fas fa-trash-alt text-sm"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                            <div x-show="filteredMailboxes.length === 0" class="text-center py-8 text-slate-400">
+                                <i class="fas fa-inbox text-3xl mb-2"></i>
+                                <p class="text-sm">暂无邮箱数据</p>
+                            </div>
+                        </div>
+
+                        <!-- 分组视图 -->
+                        <div x-show="currentViewMode === 'grouped'" class="space-y-4">
+                            <template x-for="group in groupedMailboxes" :key="group.name">
+                                <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                                    <!-- 分组头部 -->
+                                    <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border-b border-slate-200 cursor-pointer hover:bg-slate-100 transition"
+                                         @click="toggleGroupCollapse(group.name)">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-300 hover:scale-110"
+                                                 :style="`background: ${group.meta.color}20`">
+                                                <i class="fas text-xs transition-all duration-300"
+                                                   :class="group.meta.collapsed ? 'fa-plus' : 'fa-minus'"
+                                                   :style="`color: ${group.meta.color}`"></i>
+                                            </div>
+                                            <h4 class="font-semibold text-slate-800" x-text="group.name"></h4>
+                                            <span class="text-xs text-slate-500" x-text="`${group.mailboxes.length} 个邮箱`"></span>
+                                        </div>
+                                    </div>
+                                    <!-- 分组内容 -->
+                                    <div x-show="!group.meta.collapsed" class="divide-y divide-slate-100">
+                                        <template x-if="group.mailboxes.length === 0">
+                                            <div class="px-4 py-6 text-sm text-slate-400">
+                                                暂无邮箱，可将邮箱移动到此分组
+                                            </div>
+                                        </template>
+                                        <template x-for="mailbox in group.mailboxes" :key="mailbox.email">
+                                            <div class="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition cursor-pointer"
+                                                 :class="(selectedMailbox?.email === mailbox.email ? 'bg-primary/5' : '') + (isMailboxSelected(mailbox) ? ' bg-blue-50' : '')"
+                                                 @click="mailboxBatchMode ? toggleMailboxSelection(mailbox) : selectMailbox(mailbox)">
+                                                <div class="flex items-center gap-3 flex-1 min-w-0">
+                                                    <label x-show="mailboxBatchMode" class="custom-checkbox" @click.stop>
+                                                        <input type="checkbox"
+                                                               :checked="isMailboxSelected(mailbox)"
+                                                               @change.stop="toggleMailboxSelection(mailbox)">
+                                                        <span class="checkbox-icon"></span>
+                                                    </label>
+                                                    <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                                                         :class="getApiTypeDisplay(mailbox.apiType).iconClass">
+                                                        <i class="fas fa-envelope text-white text-sm"></i>
+                                                    </div>
+                                                    <div class="flex-1 min-w-0">
+                                                        <p class="text-sm font-medium text-slate-800 truncate" x-text="mailbox.email"></p>
+                                                        <div class="flex flex-wrap items-center gap-2 mt-1">
+                                                            <span class="tag-badge text-xs"
+                                                                  :class="getApiTypeDisplay(mailbox.apiType).badgeClass"
+                                                                  x-text="getApiTypeDisplay(mailbox.apiType).label"></span>
+                                                            <span class="tag-badge text-xs"
+                                                                  :class="getRTStatusDisplay(mailbox).badgeClass"
+                                                                  :title="`刷新时间：${formatRTObtainedAt(mailbox)}`"
+                                                                  x-text="`RT ${getRTStatusDisplay(mailbox).label}`"></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center gap-2 flex-shrink-0">
+                                                    <button @click.stop="openChangeGroupDropdown(mailbox)"
+                                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 hover:text-purple-800 transition text-xs group"
+                                                            title="更改分组">
+                                                        <span x-text="mailbox.group || '默认'"></span>
+                                                        <i class="fas fa-chevron-down text-[10px]"></i>
+                                                    </button>
+                                                    <button @click.stop="openMailboxEmails(mailbox)" class="p-2 rounded-lg hover:bg-blue-100 text-blue-600 transition" title="查看邮件">
+                                                        <i class="fas fa-envelope-open text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="refreshRT(mailbox)" class="p-2 rounded-lg hover:bg-emerald-100 text-emerald-600 transition" title="刷新 RT">
+                                                        <i class="fas fa-rotate-right text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="copyEmail(mailbox)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition" title="复制邮箱">
+                                                        <i class="fas fa-copy text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="viewCredentials(mailbox)" class="p-2 rounded-lg hover:bg-slate-100 text-slate-500 transition" title="查看凭据">
+                                                        <i class="fas fa-key text-sm"></i>
+                                                    </button>
+                                                    <button @click.stop="deleteMailbox(mailbox)" class="p-2 rounded-lg hover:bg-red-100 text-red-500 transition" title="删除">
+                                                        <i class="fas fa-trash-alt text-sm"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                            <div x-show="groupedMailboxes.length === 0" class="text-center py-12 text-slate-400 bg-white rounded-xl border border-slate-200">
+                                <i class="fas fa-inbox text-4xl mb-3"></i>
+                                <p>暂无邮箱数据</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 邮件列表页面 -->
+                <div x-show="currentPage === 'emails'" x-cloak class="page-enter">
+                    <div x-show="!selectedMailbox" class="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                        <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
+                            <i class="fas fa-hand-pointer text-4xl text-slate-300"></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-slate-600 mb-2">请先选择一个邮箱</h3>
+                        <p class="text-slate-400 mb-4">在左侧选择一个邮箱来查看邮件</p>
+                        <button @click="switchPage('mailboxes')" class="btn-primary">
+                            <i class="fas fa-list mr-2"></i>前往邮箱管理
+                        </button>
+                    </div>
+
+                    <div x-show="selectedMailbox" class="space-y-4">
+                        <!-- 固定区域：邮箱信息 + 统计卡片 -->
+                        <div class="sticky-top-wrapper" style="position: sticky; top: 83px; z-index: 30; background: linear-gradient(180deg, #f8fafc 0%, #f8fafc 100%); padding-bottom: 16px;">
+                            <!-- 当前邮箱信息卡 -->
+                            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center shadow-lg shadow-primary/20">
+                                            <i class="fas fa-envelope text-white text-xl"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="font-semibold text-slate-800 text-lg" x-text="selectedMailbox?.email || ''"></h3>
+                                            <p class="text-sm text-slate-500">
+                                                <span class="inline-flex items-center gap-1">
+                                                    <i class="fas fa-folder text-primary"></i>
+                                                    <span x-text="selectedFolder === 'INBOX' ? '收件箱' : '垃圾箱'"></span>
+                                                </span>
+                                                <span class="mx-2">·</span>
+                                                <span class="text-primary font-medium" x-text="emails.length + ' 封邮件'"></span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <button @click="batchMode ? cancelBatchMode() : (batchMode = true)"
+                                                :disabled="batchDeleting"
+                                                :class="batchMode ? 'bg-red-100 text-red-600 border-red-300' : 'btn-secondary'"
+                                                class="px-3 py-1.5 rounded-lg border text-sm transition">
+                                            <i class="fas fa-check-double mr-1"></i>
+                                            <span x-text="batchMode ? '取消多选' : '多选'"></span>
+                                        </button>
+                                        <select x-model="selectedFolder" @change="loadEmails()" :disabled="loading || batchDeleting" class="form-input w-36">
+                                            <option value="INBOX">收件箱</option>
+                                            <option value="Junk">垃圾邮件</option>
+                                        </select>
+                                        <button @click="loadEmails()" :disabled="loading || batchDeleting" class="btn-primary">
+                                            <i class="fas fa-sync-alt mr-2" :class="loading ? 'animate-spin' : ''"></i>刷新
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 统计卡片 -->
+                            <div class="grid grid-cols-3 gap-4 mt-4">
+                                <div class="bg-white rounded-xl border border-slate-200 p-4 text-center">
+                                    <p class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-400 bg-clip-text text-transparent" x-text="emails.length">0</p>
+                                    <p class="text-sm text-slate-500 mt-1">邮件总数</p>
+                                </div>
+                                <div class="bg-white rounded-xl border border-slate-200 p-4 text-center">
+                                    <p class="text-3xl font-bold bg-gradient-to-r from-green-600 to-green-400 bg-clip-text text-transparent" x-text="unreadEmailCount">-</p>
+                                    <p class="text-sm text-slate-500 mt-1">未读邮件</p>
+                                </div>
+                                <div class="bg-white rounded-xl border border-slate-200 p-4 text-center">
+                                    <p class="text-3xl font-bold bg-gradient-to-r from-orange-600 to-orange-400 bg-clip-text text-transparent" x-text="todayEmailCount">0</p>
+                                    <p class="text-sm text-slate-500 mt-1">今日邮件</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 邮件列表 -->
+                        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                            <div x-show="loading" class="p-12 text-center">
+                                <div class="w-12 h-12 mx-auto mb-4 rounded-full border-4 border-primary/20 border-t-primary animate-spin"></div>
+                                <p class="text-slate-500">正在加载邮件...</p>
+                            </div>
+
+                            <div x-show="!loading && emails.length === 0" class="p-12 text-center">
+                                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
+                                    <i class="fas fa-inbox text-3xl text-slate-300"></i>
+                                </div>
+                                <p class="text-slate-500">暂无邮件</p>
+                            </div>
+
+                            <div x-show="!loading" class="divide-y divide-slate-100">
+                                <template x-for="email in emails" :key="email.id">
+                                    <div class="email-item transition-all duration-200"
+                                         :class="[
+                                             selectedEmail?.id === email.id ? 'selected' : '',
+                                             batchMode ? (selectedEmails.has(email.id) ? 'batch-mode-selected' : 'batch-mode-unselected') : ''
+                                         ]"
+                                         @click="batchMode ? toggleEmailSelection(email.id) : selectEmail(email)">
+                                        <div class="flex items-start gap-4">
+                                            <!-- 复选框（多选模式） -->
+                                            <div x-show="batchMode" class="flex-shrink-0 pt-1">
+                                                <label class="custom-checkbox" @click.stop>
+                                                    <input type="checkbox"
+                                                           :checked="selectedEmails.has(email.id)"
+                                                           :disabled="batchDeleting"
+                                                           @change="toggleEmailSelection(email.id)">
+                                                    <span class="checkbox-icon"></span>
+                                                </label>
+                                            </div>
+                                            <div class="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center"
+                                                 :class="email.isRead === false ? 'bg-blue-100' : 'bg-slate-100'">
+                                                <i class="fas fa-user text-sm" :class="email.isRead === false ? 'text-blue-600' : 'text-slate-400'"></i>
+                                            </div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex items-center gap-2 mb-1">
+                                                    <span class="font-medium text-sm truncate" :class="email.isRead === false ? 'text-slate-800' : 'text-slate-500'" x-text="email.subject || '(无主题)'"></span>
+                                                </div>
+                                                <div class="flex items-center gap-3 text-xs text-slate-400">
+                                                    <span class="truncate" x-text="email.send"></span>
+                                                    <span>·</span>
+                                                    <span x-text="formatDate(email.date)"></span>
+                                                </div>
+                                            </div>
+                                            <button @click.stop="deleteEmail(email)" :disabled="batchDeleting" class="p-2 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 transition disabled:opacity-50 disabled:cursor-not-allowed" title="删除">
+                                                <i class="fas fa-trash-alt text-sm"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- 底部浮动操作栏（多选模式） -->
+                        <div x-show="batchMode"
+                             x-transition:enter="batch-action-bar-enter"
+                             x-transition:enter-start="batch-action-bar-enter-start"
+                             x-transition:enter-end="batch-action-bar-enter-end"
+                             x-transition:leave="batch-action-bar-leave"
+                             x-transition:leave-start="batch-action-bar-leave-start"
+                             x-transition:leave-end="batch-action-bar-leave-end"
+                             class="batch-action-bar">
+                            <div class="selected-count flex items-center gap-2">
+                                <i class="fas fa-check-circle text-primary"></i>
+                                <span>已选 <strong x-text="selectedEmails.size"></strong> 封</span>
+                            </div>
+                            <div class="action-divider"></div>
+                            <button @click="toggleSelectAll()"
+                                    :disabled="batchDeleting"
+                                    class="text-sm font-medium text-slate-700 hover:text-primary transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i class="fas fa-check-double mr-1"></i>全选
+                            </button>
+                            <button @click="cancelBatchMode()"
+                                    :disabled="batchDeleting"
+                                    class="text-sm font-medium text-slate-500 hover:text-slate-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                <i class="fas fa-times mr-1"></i>取消
+                            </button>
+                            <button @click="batchDelete()"
+                                    :disabled="batchDeleting || selectedEmails.size === 0"
+                                    class="btn-danger">
+                                <i class="fas fa-trash-alt mr-2" :class="batchDeleting ? 'animate-spin' : ''"></i>
+                                <span x-text="batchDeleting ? '删除中...' : '批量删除'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 发送邮件页面 -->
+                <div x-show="currentPage === 'compose'" x-cloak class="page-enter">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                            <h3 class="font-semibold text-slate-800 mb-6 flex items-center gap-2">
+                                <i class="fas fa-paper-plane text-primary"></i>
+                                发送邮件
+                            </h3>
+
+                            <div x-show="!selectedMailbox" class="text-center py-8 text-slate-400 bg-slate-50 rounded-xl mb-6">
+                                <i class="fas fa-exclamation-circle text-2xl mb-2"></i>
+                                <p>请先选择发件邮箱</p>
+                                <button @click="switchPage('mailboxes')" class="btn-secondary mt-3">去选择邮箱</button>
+                            </div>
+
+                            <div x-show="selectedMailbox" class="space-y-4">
+                                <div class="flex items-center gap-2 text-sm text-slate-600 mb-4 p-3 bg-blue-50 rounded-lg">
+                                    <i class="fas fa-info-circle text-primary"></i>
+                                    <span>发件人: <strong x-text="selectedMailbox?.email"></strong></span>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">收件人</label>
+                                    <input type="email" x-model="compose.to" placeholder="recipient@example.com" class="form-input">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">主题</label>
+                                    <input type="text" x-model="compose.subject" placeholder="邮件主题" class="form-input">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">内容类型</label>
+                                    <div class="flex gap-4">
+                                        <label class="flex items-center gap-2 cursor-pointer">
+                                            <input type="radio" x-model="compose.contentType" value="text" class="text-primary">
+                                            <span class="text-sm">纯文本</span>
+                                        </label>
+                                        <label class="flex items-center gap-2 cursor-pointer">
+                                            <input type="radio" x-model="compose.contentType" value="html" class="text-primary">
+                                            <span class="text-sm">HTML</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">邮件内容</label>
+                                    <textarea x-model="compose.content" rows="10" placeholder="请输入邮件内容..." class="form-input resize-none"></textarea>
+                                </div>
+
+                                <div class="flex gap-3 pt-2">
+                                    <button @click="sendEmail()" :disabled="sending" class="btn-primary flex-1">
+                                        <i class="fas fa-paper-plane mr-2" :class="sending ? 'fa-spin' : ''"></i>
+                                        <span x-text="sending ? '发送中...' : '发送邮件'"></span>
+                                    </button>
+                                </div>
+
+                                <div x-show="sendResult" class="p-4 rounded-lg mt-4" :class="sendResult?.success ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'">
+                                    <pre class="text-sm whitespace-pre-wrap" :class="sendResult?.success ? 'text-green-700' : 'text-red-700'" x-text="JSON.stringify(sendResult, null, 2)"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 批量导入页面 -->
+                <div x-show="currentPage === 'batch'" x-cloak class="page-enter">
+                    <div class="max-w-3xl mx-auto">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                            <h3 class="font-semibold text-slate-800 mb-6 flex items-center gap-2">
+                                <i class="fas fa-upload text-primary"></i>
+                                批量导入
+                            </h3>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">邮箱配置</label>
+                                    <textarea x-model="batchInput" rows="8" placeholder="每行一个邮箱，格式:&#10;email----password----client_id----refresh_token&#10;或&#10;email----password----refresh_token----client_id"
+                                              class="form-input resize-none font-mono text-sm"
+                                              @drop.prevent="handleDrop" @dragover.prevent></textarea>
+                                    <p class="text-xs text-slate-400 mt-1">支持拖放 .txt 文件</p>
+                                </div>
+
+                                <div class="flex gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">分隔符</label>
+                                        <input type="text" x-model="separator" class="form-input w-24 text-center">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700 mb-1">分组</label>
+                                        <select x-model="batchGroup" class="form-input w-40">
+                                            <option value="">默认</option>
+                                            <template x-for="group in orderedCustomGroups" :key="group">
+                                                <option :value="group" x-text="group"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <button @click="parseBatchInput()" class="btn-primary w-full">
+                                    <i class="fas fa-upload mr-2"></i>批量导入
+                                </button>
+
+                                <div x-show="batchResult" class="p-4 rounded-lg bg-slate-50 border border-slate-200">
+                                    <pre class="text-sm text-slate-600" x-text="batchResult"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统设置页面 -->
+                <div x-show="currentPage === 'settings'" x-cloak class="page-enter">
+                    <div class="max-w-2xl mx-auto">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6">
+                            <h3 class="font-semibold text-slate-800 mb-6 flex items-center gap-2">
+                                <i class="fas fa-cog text-primary"></i>
+                                系统设置
+                            </h3>
+
+                            <div class="space-y-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">API 地址 <span class="text-red-500">*</span></label>
+                                    <input type="text" x-model="settings.apiBaseUrl" placeholder="https://your-api.vercel.app/api" class="form-input">
+                                    <p class="text-xs text-slate-400 mt-1">API 服务地址，格式: https://xxxx/api</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 mb-1">API 密码 <span class="text-slate-400">(可选)</span></label>
+                                    <input type="password" x-model="settings.apiPassword" placeholder="如果服务器要求密码验证" class="form-input">
+                                </div>
+
+                                <button @click="saveSettings()" class="btn-primary">
+                                    <i class="fas fa-save mr-2"></i>保存设置
+                                </button>
+                            </div>
+
+                            <div class="mt-8 pt-6 border-t border-slate-200">
+                                <h4 class="font-medium text-slate-700 mb-4">数据管理</h4>
+                                <div class="flex gap-3">
+                                    <button @click="exportAllData()" class="btn-secondary">
+                                        <i class="fas fa-download mr-2"></i>导出所有数据
+                                    </button>
+                                    <button @click="clearAllData()" class="btn-danger">
+                                        <i class="fas fa-trash-alt mr-2"></i>清空所有数据
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 添加邮箱弹窗 -->
+    <div x-show="showAddModal" x-cloak class="modal-overlay" @click.self="showAddModal = false">
+        <div class="modal-content" @click.stop>
+            <div class="p-6 border-b border-slate-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-slate-800">添加邮箱</h3>
+                    <button @click="showAddModal = false" class="text-slate-400 hover:text-slate-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6 space-y-4 max-h-96 overflow-y-auto">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">邮箱地址 *</label>
+                    <input type="email" x-model="newMailbox.email" placeholder="example@outlook.com" class="form-input">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">密码</label>
+                    <input type="text" x-model="newMailbox.password" placeholder="邮箱密码（可选）" class="form-input">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Client ID *</label>
+                    <input type="text" x-model="newMailbox.client_id" placeholder="Azure 应用的 client_id" class="form-input">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Refresh Token *</label>
+                    <textarea x-model="newMailbox.refresh_token" rows="3" placeholder="从 Azure 获取的 refresh_token" class="form-input resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">分组</label>
+                    <select x-model="newMailbox.group" class="form-input">
+                        <option value="">默认</option>
+                        <template x-for="group in orderedCustomGroups" :key="group">
+                            <option :value="group" x-text="group"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+            <div class="p-6 border-t border-slate-200 flex justify-end gap-3">
+                <button @click="showAddModal = false" class="btn-secondary">取消</button>
+                <button @click="addMailbox()" class="btn-primary">添加邮箱</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 邮件详情弹窗 -->
+    <div x-show="showEmailModal" x-cloak class="modal-overlay" @click.self="showEmailModal = false">
+        <div class="modal-content" style="max-width: 1200px; max-height: 95vh; width: 95%;" @click.stop>
+            <div class="p-6 border-b border-slate-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-slate-800" x-text="selectedEmail?.subject || '(无主题)'"></h3>
+                    <button @click="showEmailModal = false" class="text-slate-400 hover:text-slate-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="flex items-center gap-4 mt-2 text-sm text-slate-500">
+                    <span><i class="fas fa-user mr-1"></i><span x-text="selectedEmail?.send"></span></span>
+                    <span><i class="fas fa-clock mr-1"></i><span x-text="formatDateTime(selectedEmail?.date)"></span></span>
+                </div>
+            </div>
+            <div class="p-6 max-h-[80vh] overflow-y-auto">
+                <iframe x-show="selectedEmail?.html" :srcdoc="selectedEmail?.html" class="w-full h-[70vh] border-0 rounded-lg"></iframe>
+                <div x-show="!selectedEmail?.html && selectedEmail?.text" class="text-slate-700 whitespace-pre-wrap bg-slate-50 p-4 rounded-lg" x-text="selectedEmail?.text"></div>
+            </div>
+            <div class="p-4 border-t border-slate-200 flex justify-end gap-3">
+                <button @click="deleteEmail(selectedEmail)" class="btn-danger">
+                    <i class="fas fa-trash-alt mr-2"></i>删除邮件
+                </button>
+                <button @click="showEmailModal = false" class="btn-secondary">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 凭据查看弹窗 -->
+    <div x-show="showCredentialsModal" x-cloak class="modal-overlay" @click.self="showCredentialsModal = false">
+        <div class="modal-content" @click.stop>
+            <div class="p-6 border-b border-slate-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-slate-800">邮箱凭据</h3>
+                    <button @click="showCredentialsModal = false" class="text-slate-400 hover:text-slate-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <label class="text-xs text-slate-500">邮箱地址</label>
+                    <div class="flex items-center justify-between mt-1">
+                        <code class="text-sm text-slate-800" x-text="viewingMailbox?.email"></code>
+                        <button @click="copyToClipboard(viewingMailbox?.email)" class="text-primary text-sm hover:text-primary-dark transition">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- 密码显示 -->
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <label class="text-xs text-slate-500">邮箱密码</label>
+                    <div class="flex items-center justify-between mt-1">
+                        <code class="text-sm text-slate-800" x-text="viewingMailbox?.password || '(未设置)'"></code>
+                        <button x-show="viewingMailbox?.password" @click="copyToClipboard(viewingMailbox?.password)" class="text-primary text-sm hover:text-primary-dark transition">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <label class="text-xs text-slate-500">Client ID</label>
+                    <div class="flex items-center justify-between mt-1">
+                        <code class="text-sm text-slate-800 break-all" x-text="viewingMailbox?.client_id"></code>
+                        <button @click="copyToClipboard(viewingMailbox?.client_id)" class="text-primary text-sm hover:text-primary-dark transition">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="p-4 bg-slate-50 rounded-lg">
+                    <label class="text-xs text-slate-500">Refresh Token</label>
+                    <div class="flex items-center justify-between mt-1">
+                        <code class="text-sm text-slate-800 break-all line-clamp-2" x-text="viewingMailbox?.refresh_token"></code>
+                        <button @click="copyToClipboard(viewingMailbox?.refresh_token)" class="text-primary text-sm hover:text-primary-dark transition">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- 一键复制全部凭据 -->
+                <div class="mt-4 pt-4 border-t border-slate-200 flex justify-center">
+                    <button @click="copyAllCredentials()" class="btn-secondary text-sm px-5 py-2">
+                        <i class="fas fa-clipboard mr-1.5"></i>
+                        一键复制
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 邮箱批量操作浮动栏 -->
+    <div x-show="currentPage === 'mailboxes' && mailboxBatchMode"
+         x-cloak
+         x-transition:enter="batch-action-bar-enter"
+         x-transition:enter-start="batch-action-bar-enter-start"
+         x-transition:enter-end="batch-action-bar-enter-end"
+         x-transition:leave="batch-action-bar-leave"
+         x-transition:leave-start="batch-action-bar-leave-start"
+         x-transition:leave-end="batch-action-bar-leave-end"
+         class="batch-action-bar">
+        <div class="selected-count flex items-center gap-2">
+            <i class="fas fa-check-circle text-primary"></i>
+            <span>已选 <strong x-text="selectedMailboxCount"></strong> 个</span>
+        </div>
+        <div class="action-divider"></div>
+        <button @click="selectAllMailboxes()"
+                class="text-sm font-medium text-slate-700 hover:text-primary transition disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fas fa-check-double mr-1"></i>全选
+        </button>
+        <button @click="exitMailboxBatchMode()"
+                class="text-sm font-medium text-slate-500 hover:text-slate-700 transition">
+            <i class="fas fa-times mr-1"></i>取消
+        </button>
+        <button @click="batchDeleteMailboxes()"
+                :disabled="selectedMailboxCount === 0"
+                class="btn-danger">
+            <i class="fas fa-trash-alt mr-2"></i>
+            <span>批量删除</span>
+        </button>
+    </div>
+
+    <!-- 自定义确认对话框 -->
+    <div x-show="showConfirmModal" x-cloak class="modal-overlay" @click.self="cancelConfirm()">
+        <div class="modal-content" style="max-width: 480px;" @click.stop>
+            <div class="p-6">
+                <div class="flex items-center justify-center mb-4">
+                    <div class="w-16 h-16 rounded-full flex items-center justify-center"
+                         :class="confirmModal.type === 'danger' ? 'bg-red-100' : confirmModal.type === 'warning' ? 'bg-yellow-100' : 'bg-blue-100'">
+                        <i class="fas text-3xl"
+                           :class="confirmModal.type === 'danger' ? 'fa-exclamation-triangle text-red-500' : confirmModal.type === 'warning' ? 'fa-exclamation-circle text-yellow-500' : 'fa-question-circle text-blue-500'"></i>
+                    </div>
+                </div>
+                <h3 class="text-lg font-semibold text-slate-800 text-center mb-2" x-text="confirmModal.title"></h3>
+                <p class="text-sm text-slate-600 text-center mb-6" x-text="confirmModal.message"></p>
+                <div class="flex gap-3">
+                    <button @click="cancelConfirm()" class="btn-secondary flex-1">取消</button>
+                    <button @click="confirmAction()"
+                            :class="confirmModal.type === 'danger' ? 'btn-danger' : confirmModal.type === 'warning' ? 'btn-warning' : 'btn-primary'"
+                            class="flex-1">
+                        <span x-text="confirmModal.confirmText || '确定'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分组管理弹窗 -->
+    <div x-show="showGroupManagerModal" x-cloak class="modal-overlay" @click.self="showGroupManagerModal = false">
+        <div class="modal-content" style="max-width: 600px;" @click.stop>
+            <div class="p-6 border-b border-slate-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-slate-800">分组管理</h3>
+                    <button @click="showGroupManagerModal = false" class="text-slate-400 hover:text-slate-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="p-6 space-y-4 max-h-96 overflow-y-auto">
+                <!-- 创建新分组 -->
+                <div class="flex gap-2">
+                    <input type="text" x-model="newGroupName" @keyup.enter="createGroup()" placeholder="输入新分组名称..." class="form-input flex-1">
+                    <button @click="createGroup()" class="btn-primary">
+                        <i class="fas fa-plus mr-1"></i>创建
+                    </button>
+                </div>
+
+                <!-- 分组列表 -->
+                <div class="space-y-2">
+                    <template x-for="group in orderedCustomGroups" :key="group">
+                        <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition">
+                            <div class="flex items-center gap-3 flex-1">
+                                <div class="w-3 h-3 rounded-full" :style="`background: ${groupMeta.find(g => g.name === group)?.color || '#6366f1'}`"></div>
+                                <template x-if="editingGroupName === group">
+                                    <input type="text" x-model="editingGroupDraft" @keyup.enter="saveEditGroup()" @keyup.escape="cancelEditGroup()" class="form-input flex-1 py-1 text-sm" autofocus>
+                                </template>
+                                <template x-if="editingGroupName !== group">
+                                    <div class="flex-1">
+                                        <span class="text-sm font-medium text-slate-800" x-text="group"></span>
+                                        <span class="text-xs text-slate-500 ml-2" x-text="`(${getGroupMailboxCount(group)} 个邮箱)`"></span>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <template x-if="editingGroupName === group">
+                                    <div class="flex gap-1">
+                                        <button @click="saveEditGroup()" class="p-1.5 rounded hover:bg-green-100 text-green-600 transition" title="保存">
+                                            <i class="fas fa-check text-xs"></i>
+                                        </button>
+                                        <button @click="cancelEditGroup()" class="p-1.5 rounded hover:bg-slate-200 text-slate-600 transition" title="取消">
+                                            <i class="fas fa-times text-xs"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                                <template x-if="editingGroupName !== group">
+                                    <div class="flex gap-1">
+                                        <button @click="moveGroup(group, 'up')"
+                                                :disabled="!canMoveGroup(group, 'up')"
+                                                class="p-1.5 rounded transition"
+                                                :class="canMoveGroup(group, 'up') ? 'hover:bg-slate-200 text-slate-600' : 'text-slate-300 cursor-not-allowed'"
+                                                title="上移">
+                                            <i class="fas fa-arrow-up text-xs"></i>
+                                        </button>
+                                        <button @click="moveGroup(group, 'down')"
+                                                :disabled="!canMoveGroup(group, 'down')"
+                                                class="p-1.5 rounded transition"
+                                                :class="canMoveGroup(group, 'down') ? 'hover:bg-slate-200 text-slate-600' : 'text-slate-300 cursor-not-allowed'"
+                                                title="下移">
+                                            <i class="fas fa-arrow-down text-xs"></i>
+                                        </button>
+                                        <button @click="startEditGroup(group)" class="p-1.5 rounded hover:bg-blue-100 text-blue-600 transition" title="重命名">
+                                            <i class="fas fa-edit text-xs"></i>
+                                        </button>
+                                        <button @click="deleteGroup(group)" class="p-1.5 rounded hover:bg-red-100 text-red-600 transition" title="删除">
+                                            <i class="fas fa-trash-alt text-xs"></i>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            <div class="p-6 border-t border-slate-200 flex justify-end">
+                <button @click="showGroupManagerModal = false" class="btn-primary">完成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 改分组弹窗 -->
+    <div x-show="showChangeGroupDropdown" x-cloak class="modal-overlay" @click.self="showChangeGroupDropdown = false; changingGroupMailbox = null">
+        <div class="modal-content" style="max-width: 420px;" @click.stop
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 scale-95"
+             x-transition:enter-end="opacity-100 scale-100"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 scale-100"
+             x-transition:leave-end="opacity-0 scale-95">
+            <div class="p-6 border-b border-slate-200">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <div class="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                            <i class="fas fa-folder text-purple-600"></i>
+                        </div>
+                        <h3 class="text-lg font-semibold text-slate-800">更改分组</h3>
+                    </div>
+                    <button @click="showChangeGroupDropdown = false; changingGroupMailbox = null" class="text-slate-400 hover:text-slate-600 transition">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 mt-3 p-3 bg-slate-50 rounded-lg">
+                    <i class="fas fa-envelope text-slate-400 text-sm"></i>
+                    <p class="text-sm text-slate-600 truncate" x-text="changingGroupMailbox?.email"></p>
+                </div>
+            </div>
+            <div class="p-4 space-y-1 max-h-80 overflow-y-auto scrollbar-thin">
+                <button @click="changeMailboxGroup('')"
+                        class="w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 transition flex items-center justify-between group"
+                        :class="!changingGroupMailbox?.group ? 'bg-purple-50 border border-purple-200' : 'border border-transparent'">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center group-hover:bg-slate-200 transition">
+                            <i class="fas fa-inbox text-slate-500 text-sm"></i>
+                        </div>
+                        <span class="text-sm font-medium text-slate-700">默认</span>
+                    </div>
+                    <i x-show="!changingGroupMailbox?.group" class="fas fa-check text-purple-600"></i>
+                </button>
+                <template x-for="group in orderedCustomGroups" :key="group">
+                    <button @click="changeMailboxGroup(group)"
+                            class="w-full text-left px-4 py-3 rounded-lg hover:bg-slate-50 transition flex items-center justify-between group"
+                            :class="changingGroupMailbox?.group === group ? 'bg-purple-50 border border-purple-200' : 'border border-transparent'">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center group-hover:opacity-90 transition"
+                                 :style="`background: ${groupMeta.find(g => g.name === group)?.color || '#6366f1'}20`">
+                                <div class="w-3 h-3 rounded-full" :style="`background: ${groupMeta.find(g => g.name === group)?.color || '#6366f1'}`"></div>
+                            </div>
+                            <span class="text-sm font-medium text-slate-700" x-text="group"></span>
+                        </div>
+                        <i x-show="changingGroupMailbox?.group === group" class="fas fa-check text-purple-600"></i>
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div x-show="toast.show" x-cloak
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 transform translate-y-2"
+         x-transition:enter-end="opacity-100 transform translate-y-0"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100 transform translate-y-0"
+         x-transition:leave-end="opacity-0 transform translate-y-2"
+         class="fixed bottom-6 right-6 px-5 py-3 rounded-xl shadow-lg text-white z-50 flex items-center gap-2"
+         :class="toast.type === 'success' ? 'bg-green-500' : toast.type === 'error' ? 'bg-red-500' : toast.type === 'warning' ? 'bg-amber-500' : 'bg-blue-500'">
+        <i :class="toast.type === 'success' ? 'fas fa-check-circle' : toast.type === 'error' ? 'fas fa-exclamation-circle' : toast.type === 'warning' ? 'fas fa-exclamation-triangle' : 'fas fa-info-circle'"></i>
+        <span x-text="toast.message"></span>
+    </div>
+
+    <script>
+        function app() {
+            return {
+                // 页面状态
+                currentPage: 'dashboard',
+                pageRoutes: ['dashboard', 'mailboxes', 'emails', 'compose', 'batch', 'settings'],
+                loading: false,
+                sending: false,
+
+                // 弹窗状态
+                showAddModal: false,
+                showEmailModal: false,
+                showCredentialsModal: false,
+                showConfirmModal: false,
+
+                // 确认对话框配置
+                confirmModal: {
+                    type: 'warning', // 'danger', 'warning', 'info'
+                    title: '',
+                    message: '',
+                    confirmText: '确定',
+                    onConfirm: null
+                },
+
+                // 数据
+                mailboxes: [],
+                emails: [],
+                selectedMailbox: null,
+                selectedEmail: null,
+                viewingMailbox: null,
+                lastLoadedContext: null,
+
+                // 搜索和过滤
+                searchQuery: '',
+                filterApiType: '',
+                filterGroup: '',
+                selectedFolder: 'INBOX',
+
+                // 分组
+                groups: [],
+                groupMeta: [], // 分组元数据 { name, color, order, collapsed }
+                currentViewMode: 'list', // 'list' | 'grouped'
+
+                // 分组管理弹窗
+                showGroupManagerModal: false,
+                newGroupName: '',
+                editingGroupName: '',
+                editingGroupDraft: '',
+
+                // 邮箱改分组
+                changingGroupMailbox: null,
+                showChangeGroupDropdown: false,
+
+                // 表单
+                newMailbox: { email: '', password: '', client_id: '', refresh_token: '', group: '' },
+                compose: { to: '', subject: '', content: '', contentType: 'text' },
+                sendResult: null,
+
+                // 批量导入
+                batchInput: '',
+                batchGroup: '',
+                batchResult: '',
+                separator: '----',
+
+                // 设置
+                settings: {
+                    apiBaseUrl: localStorage.getItem('apiBaseUrl') || '',
+                    apiPassword: localStorage.getItem('apiPassword') || ''
+                },
+
+                // Toast
+                toast: { show: false, message: '', type: 'info' },
+                hashChangeHandler: null,
+
+                // API 类型检测中的邮箱
+                pendingApiTypeDetections: new Set(),
+
+                // 批量删除
+                selectedEmails: new Set(),
+                batchMode: false,
+                batchDeleting: false,
+
+                // 邮箱批量选择
+                mailboxBatchMode: false,
+                selectedMailboxEmails: new Set(),
+
+                // 计算属性
+                get pageTitle() {
+                    const titles = {
+                        dashboard: '账户看板',
+                        mailboxes: '邮箱管理',
+                        emails: '邮件列表',
+                        compose: '发送邮件',
+                        batch: '批量导入',
+                        settings: '系统设置'
+                    };
+                    return titles[this.currentPage] || '';
+                },
+                get pageDescription() {
+                    const descs = {
+                        dashboard: '查看所有邮箱账户概览',
+                        mailboxes: '管理已添加的邮箱',
+                        emails: '查看和管理邮件',
+                        compose: '撰写并发送新邮件',
+                        batch: '按固定格式批量导入多个邮箱',
+                        settings: '配置系统参数'
+                    };
+                    return descs[this.currentPage] || '';
+                },
+                get rtHealthyCount() {
+                    return this.mailboxes.filter(mailbox => this.computeRTStatus(mailbox) === 'valid').length;
+                },
+                get rtExpiringCount() {
+                    return this.mailboxes.filter(mailbox => this.computeRTStatus(mailbox) === 'expiring_soon').length;
+                },
+                get rtRiskCount() {
+                    return this.mailboxes.filter(mailbox => {
+                        const status = this.computeRTStatus(mailbox);
+                        return status === 'expired' || status === 'unknown';
+                    }).length;
+                },
+                get filteredMailboxes() {
+                    return this.mailboxes.filter(m => {
+                        const matchSearch = !this.searchQuery || m.email.toLowerCase().includes(this.searchQuery.toLowerCase());
+                        const matchType = !this.filterApiType || m.apiType === this.filterApiType;
+                        const matchGroup = !this.filterGroup || this.normalizeGroupName(m.group) === this.normalizeGroupName(this.filterGroup);
+                        return matchSearch && matchType && matchGroup;
+                    });
+                },
+                get filteredSelectedMailboxEmails() {
+                    return this.filteredMailboxes
+                        .filter(mailbox => this.selectedMailboxEmails.has(mailbox.email))
+                        .map(mailbox => mailbox.email);
+                },
+                get allFilteredMailboxesSelected() {
+                    return this.filteredMailboxes.length > 0
+                        && this.filteredSelectedMailboxEmails.length === this.filteredMailboxes.length;
+                },
+                get selectedMailboxCount() {
+                    return this.filteredSelectedMailboxEmails.length;
+                },
+                get groupedMailboxes() {
+                    const grouped = {};
+                    this.filteredMailboxes.forEach(m => {
+                        const groupName = this.getGroupDisplayName(m.group);
+                        if (!grouped[groupName]) {
+                            grouped[groupName] = [];
+                        }
+                        grouped[groupName].push(m);
+                    });
+
+                    const allGroupNames = new Set([
+                        ...Object.keys(grouped),
+                        ...this.groups,
+                        ...this.groupMeta
+                            .map(meta => meta.name)
+                            .filter(name => name && (name !== '默认' || this.hasDefaultGroup))
+                    ]);
+
+                    if (this.hasDefaultGroup) {
+                        allGroupNames.add('默认');
+                    }
+
+                    // 按 groupMeta 的 order 排序
+                    const sortedGroups = Array.from(allGroupNames).sort((a, b) => {
+                        const metaA = this.groupMeta.find(g => g.name === a);
+                        const metaB = this.groupMeta.find(g => g.name === b);
+                        const orderA = metaA?.order ?? 999;
+                        const orderB = metaB?.order ?? 999;
+                        if (orderA !== orderB) {
+                            return orderA - orderB;
+                        }
+                        return a.localeCompare(b, 'zh-CN');
+                    });
+
+                    return sortedGroups.map(name => ({
+                        name,
+                        mailboxes: grouped[name] || [],
+                        meta: this.groupMeta.find(g => g.name === name) || { name, color: '#6366f1', order: 999, collapsed: false }
+                    }));
+                },
+                get hasDefaultGroup() {
+                    return this.mailboxes.some(m => !this.normalizeGroupName(m.group));
+                },
+                get orderedCustomGroups() {
+                    return [...this.groups].sort((a, b) => {
+                        const orderDiff = this.getGroupOrder(a) - this.getGroupOrder(b);
+                        if (orderDiff !== 0) {
+                            return orderDiff;
+                        }
+                        return a.localeCompare(b, 'zh-CN');
+                    });
+                },
+                get todayEmailCount() {
+                    const today = new Date().toDateString();
+                    return this.emails.filter(e => new Date(e.date).toDateString() === today).length;
+                },
+                get unreadEmailCount() {
+                    if (!this.emails.some(e => typeof e.isRead === 'boolean')) {
+                        return '-';
+                    }
+                    return this.emails.filter(e => e.isRead === false).length;
+                },
+
+                // 初始化
+                init() {
+                    this.loadFromStorage();
+                    this.checkRTExpirationOnLoad();
+                    this.$watch('currentPage', page => this.syncHash(page));
+                    this.$watch('searchQuery', () => this.pruneMailboxSelections());
+                    this.$watch('filterApiType', () => this.pruneMailboxSelections());
+                    this.$watch('filterGroup', () => this.pruneMailboxSelections());
+                    if (!this.hashChangeHandler) {
+                        this.hashChangeHandler = () => this.restorePageFromHash({ replaceHistory: true });
+                        window.addEventListener('hashchange', this.hashChangeHandler);
+                    }
+                    this.restorePageFromHash({ replaceHistory: true });
+                },
+                getHashForPage(page) {
+                    return page === 'dashboard' ? '#/' : `#/${page}`;
+                },
+                parsePageFromHash() {
+                    const page = window.location.hash.replace(/^#\/?/, '').trim();
+                    return page || 'dashboard';
+                },
+                isValidPage(page) {
+                    return this.pageRoutes.includes(page);
+                },
+                restorePageFromHash(options = {}) {
+                    const { replaceHistory = false } = options;
+                    const requestedPage = this.parsePageFromHash();
+                    let targetPage = this.isValidPage(requestedPage) ? requestedPage : 'dashboard';
+
+                    if (this.currentPage !== targetPage) {
+                        this.currentPage = targetPage;
+                    }
+
+                    this.syncHash(targetPage, { replaceHistory });
+                },
+                syncHash(page = this.currentPage, options = {}) {
+                    const { replaceHistory = false } = options;
+                    const targetPage = this.isValidPage(page) ? page : 'dashboard';
+                    const nextHash = this.getHashForPage(targetPage);
+
+                    if (window.location.hash === nextHash) {
+                        return;
+                    }
+
+                    if (replaceHistory) {
+                        history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+                        return;
+                    }
+
+                    window.location.hash = nextHash;
+                },
+                switchPage(page) {
+                    if (page === 'emails') {
+                        this.navigateToEmails();
+                        return;
+                    }
+
+                    this.currentPage = this.isValidPage(page) ? page : 'dashboard';
+                },
+
+                // 存储
+                loadFromStorage() {
+                    const saved = localStorage.getItem('mailboxes');
+                    let dedupedCount = 0;
+                    let recoveredDetectingCount = 0;
+                    if (saved) {
+                        try {
+                            const parsedMailboxes = JSON.parse(saved);
+                            const { mailboxes, removedCount } = this.dedupeMailboxes(Array.isArray(parsedMailboxes) ? parsedMailboxes : []);
+                            this.mailboxes = mailboxes;
+                            recoveredDetectingCount = this.mailboxes.filter(mailbox => mailbox.apiType === 'detecting').length;
+                            if (recoveredDetectingCount > 0) {
+                                this.mailboxes.forEach(mailbox => {
+                                    if (mailbox.apiType === 'detecting') {
+                                        mailbox.apiType = 'unknown';
+                                    }
+                                });
+                            }
+                            dedupedCount = removedCount;
+                        } catch (error) {
+                            console.error('加载邮箱信息失败:', error);
+                            this.mailboxes = [];
+                            this.showToast('加载邮箱信息失败，已重置为空', 'error');
+                        }
+                    }
+                    const savedGroupMeta = localStorage.getItem('mailGroupMeta');
+                    if (savedGroupMeta) {
+                        const metaMap = new Map();
+                        JSON.parse(savedGroupMeta).forEach(meta => {
+                            const name = this.normalizeGroupName(meta.name) || '默认';
+                            metaMap.set(name, { ...meta, name });
+                        });
+                        this.groupMeta = Array.from(metaMap.values());
+                    }
+                    const savedViewMode = localStorage.getItem('mailViewMode');
+                    if (savedViewMode) {
+                        this.currentViewMode = savedViewMode;
+                    }
+                    this.updateGroups();
+                    if (dedupedCount > 0 || recoveredDetectingCount > 0) {
+                        this.saveToStorage();
+                    }
+                    if (dedupedCount > 0) {
+                        this.showToast(`已自动清理 ${dedupedCount} 条重复邮箱记录`, 'info');
+                    }
+                    if (recoveredDetectingCount > 0) {
+                        this.showToast(`已重置 ${recoveredDetectingCount} 个残留的检测中状态，请重新执行类型检测`, 'info');
+                    }
+                },
+                saveToStorage() {
+                    localStorage.setItem('mailboxes', JSON.stringify(this.mailboxes));
+                    localStorage.setItem('apiBaseUrl', this.settings.apiBaseUrl);
+                    localStorage.setItem('apiPassword', this.settings.apiPassword);
+                    localStorage.setItem('mailGroupMeta', JSON.stringify(this.groupMeta));
+                    localStorage.setItem('mailViewMode', this.currentViewMode);
+                },
+                normalizeEmail(email) {
+                    return typeof email === 'string' ? email.trim().toLowerCase() : '';
+                },
+                normalizeGroupName(groupName) {
+                    const normalized = typeof groupName === 'string' ? groupName.trim() : '';
+                    return !normalized || normalized === '默认' || normalized === '未分组' ? '' : normalized;
+                },
+                getGroupDisplayName(groupName) {
+                    return this.normalizeGroupName(groupName) || '默认';
+                },
+                getGroupOrder(groupName) {
+                    const meta = this.groupMeta.find(g => g.name === groupName);
+                    return Number.isFinite(meta?.order) ? meta.order : Number.MAX_SAFE_INTEGER;
+                },
+                ensureGroupMeta(groupName, preferredOrder = this.groupMeta.length) {
+                    let meta = this.groupMeta.find(g => g.name === groupName);
+                    if (!meta) {
+                        const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
+                        meta = {
+                            name: groupName,
+                            color: groupName === '默认' ? '#94a3b8' : colors[this.groupMeta.length % colors.length],
+                            order: preferredOrder,
+                            collapsed: false
+                        };
+                        this.groupMeta.push(meta);
+                    }
+                    if (!Number.isFinite(meta.order)) {
+                        meta.order = preferredOrder;
+                    }
+                    if (typeof meta.collapsed !== 'boolean') {
+                        meta.collapsed = false;
+                    }
+                    return meta;
+                },
+                normalizeGroupMetaOrder() {
+                    this.orderedCustomGroups.forEach((groupName, index) => {
+                        this.ensureGroupMeta(groupName, index).order = index;
+                    });
+                    const defaultMeta = this.groupMeta.find(g => g.name === '默认');
+                    if (defaultMeta) {
+                        defaultMeta.order = this.orderedCustomGroups.length;
+                        if (typeof defaultMeta.collapsed !== 'boolean') {
+                            defaultMeta.collapsed = false;
+                        }
+                    }
+                    if (this.hasDefaultGroup && !defaultMeta) {
+                        this.groupMeta.push({
+                            name: '默认',
+                            color: '#94a3b8',
+                            order: this.orderedCustomGroups.length,
+                            collapsed: false
+                        });
+                    }
+                },
+                normalizeApiType(apiType) {
+                    const normalized = typeof apiType === 'string' ? apiType.trim().toLowerCase() : '';
+                    if (normalized === 'graph' || normalized === 'imap' || normalized === 'detecting') {
+                        return normalized;
+                    }
+                    return 'unknown';
+                },
+                getApiTypeDisplay(apiType) {
+                    const normalized = this.normalizeApiType(apiType);
+                    const displayMap = {
+                        graph: {
+                            label: 'Graph API',
+                            badgeClass: 'bg-green-100 text-green-700',
+                            iconClass: 'bg-gradient-to-br from-green-400 to-green-600',
+                            textClass: 'text-green-600'
+                        },
+                        imap: {
+                            label: 'IMAP',
+                            badgeClass: 'bg-orange-100 text-orange-700',
+                            iconClass: 'bg-gradient-to-br from-orange-400 to-orange-600',
+                            textClass: 'text-orange-600'
+                        },
+                        detecting: {
+                            label: '检测中...',
+                            badgeClass: 'bg-sky-100 text-sky-700',
+                            iconClass: 'bg-gradient-to-br from-sky-400 to-sky-600',
+                            textClass: 'text-sky-600'
+                        },
+                        unknown: {
+                            label: '待检测',
+                            badgeClass: 'bg-slate-100 text-slate-600',
+                            iconClass: 'bg-gradient-to-br from-slate-400 to-slate-600',
+                            textClass: 'text-slate-400'
+                        }
+                    };
+
+                    return displayMap[normalized] || displayMap.unknown;
+                },
+                computeRTStatus(mailbox) {
+                    if (mailbox?.rt_last_error === 'reauthorization_required') {
+                        return 'reauthorization_required';
+                    }
+
+                    const expiresAt = mailbox?.rt_expires_at ? new Date(mailbox.rt_expires_at) : null;
+                    if (!expiresAt || Number.isNaN(expiresAt.getTime())) {
+                        return 'unknown';
+                    }
+
+                    const daysUntilExpiry = (expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+                    if (daysUntilExpiry < 0) return 'expired';
+                    if (daysUntilExpiry <= 7) return 'expiring_soon';
+                    return 'valid';
+                },
+                formatRTExpiry(mailbox) {
+                    const expiresAt = mailbox?.rt_expires_at ? new Date(mailbox.rt_expires_at) : null;
+                    if (!expiresAt || Number.isNaN(expiresAt.getTime())) {
+                        return '未知';
+                    }
+
+                    const daysUntilExpiry = Math.ceil((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                    if (daysUntilExpiry < 0) return '疑似已过期';
+                    if (daysUntilExpiry === 0) return '今天到期';
+                    if (daysUntilExpiry <= 7) return `${daysUntilExpiry} 天内到期`;
+                    return '有效';
+                },
+                formatRTObtainedAt(mailbox) {
+                    const obtainedAt = mailbox?.rt_obtained_at ? new Date(mailbox.rt_obtained_at) : null;
+                    if (!obtainedAt || Number.isNaN(obtainedAt.getTime())) {
+                        return '暂无记录';
+                    }
+                    return obtainedAt.toLocaleString('zh-CN');
+                },
+                getRTStatusDisplay(mailbox) {
+                    const status = this.computeRTStatus(mailbox);
+                    if (status === 'reauthorization_required') {
+                        return {
+                            label: '需要重新授权',
+                            badgeClass: 'bg-rose-100 text-rose-700'
+                        };
+                    }
+                    if (status === 'expired') {
+                        return {
+                            label: '疑似已过期',
+                            badgeClass: 'bg-rose-100 text-rose-700'
+                        };
+                    }
+                    if (status === 'expiring_soon') {
+                        return {
+                            label: this.formatRTExpiry(mailbox),
+                            badgeClass: 'bg-amber-100 text-amber-700'
+                        };
+                    }
+                    if (status === 'valid') {
+                        return {
+                            label: '有效',
+                            badgeClass: 'bg-emerald-100 text-emerald-700'
+                        };
+                    }
+                    return {
+                        label: '未知',
+                        badgeClass: 'bg-slate-100 text-slate-600'
+                    };
+                },
+                normalizeMailboxData(mailbox, fallbackGroup = '') {
+                    const { last_auto_refresh_at: _legacyLastAutoRefreshAt, ...normalizedMailbox } = mailbox || {};
+                    return {
+                        ...normalizedMailbox,
+                        email: typeof mailbox?.email === 'string' ? mailbox.email.trim() : '',
+                        password: typeof mailbox?.password === 'string' ? mailbox.password.trim() : '',
+                        client_id: typeof mailbox?.client_id === 'string' ? mailbox.client_id.trim() : '',
+                        refresh_token: typeof mailbox?.refresh_token === 'string' ? mailbox.refresh_token.trim() : '',
+                        rt_obtained_at: typeof mailbox?.rt_obtained_at === 'string' ? mailbox.rt_obtained_at : null,
+                        rt_expires_at: typeof mailbox?.rt_expires_at === 'string' ? mailbox.rt_expires_at : null,
+                        rt_last_error: typeof mailbox?.rt_last_error === 'string' ? mailbox.rt_last_error : null,
+                        rt_last_error_at: typeof mailbox?.rt_last_error_at === 'string' ? mailbox.rt_last_error_at : null,
+                        apiType: this.normalizeApiType(mailbox?.apiType),
+                        group: this.normalizeGroupName(mailbox?.group ?? fallbackGroup)
+                    };
+                },
+                getMailboxQuality(mailbox) {
+                    let score = 0;
+                    if (mailbox.apiType === 'graph' || mailbox.apiType === 'imap') score += 8;
+                    else if (mailbox.apiType === 'unknown') score += 1;
+                    if (mailbox.client_id) score += 3;
+                    if (mailbox.refresh_token) score += 3;
+                    if (mailbox.password) score += 1;
+                    if (this.normalizeGroupName(mailbox.group)) score += 1;
+                    return score;
+                },
+                pickPreferredMailbox(existingMailbox, incomingMailbox) {
+                    const existingScore = this.getMailboxQuality(existingMailbox);
+                    const incomingScore = this.getMailboxQuality(incomingMailbox);
+                    if (incomingScore > existingScore) {
+                        return incomingMailbox;
+                    }
+                    return existingMailbox;
+                },
+                dedupeMailboxes(mailboxes) {
+                    const dedupedMailboxes = [];
+                    const mailboxIndexMap = new Map();
+                    let removedCount = 0;
+
+                    mailboxes.forEach(rawMailbox => {
+                        const mailbox = this.normalizeMailboxData(rawMailbox);
+                        const emailKey = this.normalizeEmail(mailbox.email);
+
+                        if (!emailKey) {
+                            dedupedMailboxes.push(mailbox);
+                            return;
+                        }
+
+                        if (!mailboxIndexMap.has(emailKey)) {
+                            mailboxIndexMap.set(emailKey, dedupedMailboxes.length);
+                            dedupedMailboxes.push(mailbox);
+                            return;
+                        }
+
+                        const existingIndex = mailboxIndexMap.get(emailKey);
+                        const preferredMailbox = this.pickPreferredMailbox(dedupedMailboxes[existingIndex], mailbox);
+                        dedupedMailboxes[existingIndex] = preferredMailbox;
+                        removedCount++;
+                    });
+
+                    return { mailboxes: dedupedMailboxes, removedCount };
+                },
+                hasMailbox(email) {
+                    const emailKey = this.normalizeEmail(email);
+                    return !!emailKey && this.mailboxes.some(mailbox => this.normalizeEmail(mailbox.email) === emailKey);
+                },
+
+                // API调用
+                async apiCall(endpoint, params = {}) {
+                    if (!this.settings.apiBaseUrl) throw new Error('请先配置 API 地址');
+                    const url = new URL(this.settings.apiBaseUrl + endpoint);
+                    const filteredParams = Object.fromEntries(
+                        Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+                    );
+                    const fetchOptions = {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                        },
+                        body: new URLSearchParams(filteredParams).toString()
+                    };
+
+                    const res = await fetch(url, fetchOptions);
+                    if (!res.ok) {
+                        let errorMessage = `API Error: ${res.status}`;
+                        const errorText = await res.text();
+                        if (errorText) {
+                            try {
+                                const errorData = JSON.parse(errorText);
+                                errorMessage = errorData.details || errorData.error || errorData.message || errorMessage;
+                            } catch {
+                                errorMessage = errorText;
+                            }
+                        }
+                        throw new Error(errorMessage);
+                    }
+                    return res.json();
+                },
+                applyTokenInfoToMailbox(email, tokenInfo) {
+                    if (!tokenInfo) return;
+
+                    const emailKey = this.normalizeEmail(email);
+                    const mailbox = this.mailboxes.find(item => this.normalizeEmail(item.email) === emailKey);
+                    if (!mailbox) return;
+
+                    const now = new Date().toISOString();
+
+                    if (tokenInfo.rt_was_refreshed && tokenInfo.new_refresh_token) {
+                        mailbox.refresh_token = tokenInfo.new_refresh_token;
+                        mailbox.rt_obtained_at = now;
+                        mailbox.rt_expires_at = tokenInfo.rt_expires_at || mailbox.rt_expires_at;
+                        mailbox.rt_last_error = null;
+                        mailbox.rt_last_error_at = null;
+                    }
+
+                    if (tokenInfo.rt_reauth_required) {
+                        mailbox.rt_last_error = 'reauthorization_required';
+                        mailbox.rt_last_error_at = now;
+                    }
+
+                    this.saveToStorage();
+                },
+                checkRTExpirationOnLoad() {
+                    const expiredCount = this.mailboxes.filter(mailbox => {
+                        const status = this.computeRTStatus(mailbox);
+                        return status === 'expired' || status === 'reauthorization_required';
+                    }).length;
+                    const expiringSoonCount = this.mailboxes.filter(mailbox => this.computeRTStatus(mailbox) === 'expiring_soon').length;
+
+                    if (expiredCount === 0 && expiringSoonCount === 0) {
+                        return;
+                    }
+
+                    const parts = [];
+                    if (expiredCount > 0) {
+                        parts.push(`${expiredCount} 个邮箱 RT 疑似已过期`);
+                    }
+                    if (expiringSoonCount > 0) {
+                        parts.push(`${expiringSoonCount} 个邮箱 RT 7 天内到期`);
+                    }
+
+                    this.showConfirmDialog(
+                        'warning',
+                        'RT 风险提醒',
+                        `${parts.join('，')}，建议及时手动刷新或重新授权。`,
+                        '知道了',
+                        null
+                    );
+                },
+
+                // 邮箱管理
+                addMailbox() {
+                    if (!this.newMailbox.email || !this.newMailbox.client_id || !this.newMailbox.refresh_token) {
+                        this.showToast('请填写必填项', 'error');
+                        return;
+                    }
+                    const mailbox = this.normalizeMailboxData({
+                        ...this.newMailbox,
+                        apiType: 'unknown'
+                    }, this.newMailbox.group || '默认');
+                    if (this.hasMailbox(mailbox.email)) {
+                        this.showToast('邮箱已存在，已跳过', 'error');
+                        return;
+                    }
+                    this.mailboxes.push(mailbox);
+                    this.updateGroups();
+                    this.saveToStorage();
+                    this.showAddModal = false;
+                    this.newMailbox = { email: '', password: '', client_id: '', refresh_token: '', group: '' };
+                    this.showToast('邮箱添加成功', 'success');
+                    this.detectApiType(this.mailboxes[this.mailboxes.length - 1]);
+                },
+                copyEmail(mailbox) {
+                    navigator.clipboard.writeText(mailbox.email).then(() => {
+                        this.showToast('邮箱已复制', 'success');
+                    }).catch(() => {
+                        this.showToast('复制失败', 'error');
+                    });
+                },
+                deleteMailbox(mailbox) {
+                    this.showConfirmDialog(
+                        'danger',
+                        '删除邮箱账户',
+                        `确定要删除邮箱 ${mailbox.email} 吗？此操作无法撤销。`,
+                        '删除',
+                        () => {
+                            this.mailboxes = this.mailboxes.filter(m => m.email !== mailbox.email);
+                            this.selectedMailboxEmails.delete(mailbox.email);
+                            if (this.selectedMailbox?.email === mailbox.email) {
+                                this.clearSelectedMailbox();
+                            }
+                            this.saveToStorage();
+                            this.showToast('邮箱已删除', 'success');
+                        }
+                    );
+                },
+                // 邮箱批量选择
+                toggleMailboxBatchMode() {
+                    if (this.mailboxBatchMode) {
+                        this.exitMailboxBatchMode();
+                        return;
+                    }
+                    this.mailboxBatchMode = true;
+                    this.pruneMailboxSelections();
+                },
+                exitMailboxBatchMode() {
+                    this.mailboxBatchMode = false;
+                    this.selectedMailboxEmails.clear();
+                },
+                toggleMailboxSelection(mailbox) {
+                    if (!this.mailboxBatchMode) return;
+                    if (this.selectedMailboxEmails.has(mailbox.email)) {
+                        this.selectedMailboxEmails.delete(mailbox.email);
+                    } else {
+                        this.selectedMailboxEmails.add(mailbox.email);
+                    }
+                },
+                isMailboxSelected(mailbox) {
+                    return this.selectedMailboxEmails.has(mailbox.email);
+                },
+                pruneMailboxSelections() {
+                    const filteredMailboxEmails = new Set(this.filteredMailboxes.map(mailbox => mailbox.email));
+                    this.selectedMailboxEmails = new Set(
+                        Array.from(this.selectedMailboxEmails).filter(email => filteredMailboxEmails.has(email))
+                    );
+                },
+                selectAllMailboxes() {
+                    this.selectedMailboxEmails = new Set(this.filteredMailboxes.map(mailbox => mailbox.email));
+                },
+                deselectAllMailboxes() {
+                    this.selectedMailboxEmails.clear();
+                },
+                batchDeleteMailboxes() {
+                    this.pruneMailboxSelections();
+                    const emailsToDelete = this.filteredSelectedMailboxEmails;
+                    if (emailsToDelete.length === 0) return;
+
+                    this.showConfirmDialog(
+                        'danger',
+                        '批量删除邮箱',
+                        `确定要删除选中的 ${emailsToDelete.length} 个邮箱吗？此操作无法撤销。`,
+                        '删除',
+                        () => {
+                            this.mailboxes = this.mailboxes.filter(m => !emailsToDelete.includes(m.email));
+                            if (this.selectedMailbox && emailsToDelete.includes(this.selectedMailbox.email)) {
+                                this.clearSelectedMailbox();
+                            }
+                            this.exitMailboxBatchMode();
+                            this.saveToStorage();
+                            this.showToast(`已删除 ${emailsToDelete.length} 个邮箱`, 'success');
+                        }
+                    );
+                },
+                resetEmailView() {
+                    this.emails = [];
+                    this.selectedEmail = null;
+                    this.showEmailModal = false;
+                    this.cancelBatchMode();
+                    this.lastLoadedContext = null;
+                    this.loading = false;
+                },
+                clearSelectedMailbox() {
+                    this.selectedMailbox = null;
+                    this.resetEmailView();
+                },
+                isCurrentMailboxLoaded() {
+                    return !!this.selectedMailbox
+                        && !!this.lastLoadedContext
+                        && this.lastLoadedContext.email === this.selectedMailbox.email
+                        && this.lastLoadedContext.folder === this.selectedFolder;
+                },
+                selectMailbox(mailbox) {
+                    const prevEmail = this.selectedMailbox?.email;
+                    this.selectedMailbox = mailbox;
+
+                    if (prevEmail !== mailbox?.email) {
+                        this.resetEmailView();
+                    }
+                },
+                async navigateToEmails() {
+                    this.currentPage = 'emails';
+                    if (this.selectedMailbox && !this.isCurrentMailboxLoaded()) {
+                        await this.loadEmails();
+                    }
+                },
+                async openMailboxEmails(mailbox) {
+                    if (!mailbox) {
+                        this.currentPage = 'emails';
+                        return;
+                    }
+
+                    this.selectMailbox(mailbox);
+                    this.currentPage = 'emails';
+                    await this.loadEmails();
+                },
+                updateGroups() {
+                    const set = new Set([
+                        ...this.groupMeta
+                            .map(meta => this.normalizeGroupName(meta.name))
+                            .filter(Boolean),
+                        ...this.mailboxes
+                            .map(m => this.normalizeGroupName(m.group))
+                            .filter(Boolean)
+                    ]);
+                    this.groups = Array.from(set);
+                    this.syncGroupMeta();
+                },
+                syncGroupMeta() {
+                    // 为新分组创建元数据
+                    this.groups.forEach((groupName, index) => {
+                        const exists = this.groupMeta.find(g => g.name === groupName);
+                        if (!exists) {
+                            const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
+                            this.groupMeta.push({
+                                name: groupName,
+                                color: colors[index % colors.length],
+                                order: this.groupMeta.length,
+                                collapsed: false
+                            });
+                        }
+                    });
+                    if (this.hasDefaultGroup) {
+                        this.ensureGroupMeta('默认', this.groups.length);
+                    }
+                    // 清理不存在的分组元数据
+                    this.groupMeta = this.groupMeta.filter(meta =>
+                        meta.name === '默认' ||
+                        this.groups.includes(meta.name) ||
+                        this.mailboxes.some(m => this.normalizeGroupName(m.group) === meta.name)
+                    );
+                    this.normalizeGroupMetaOrder();
+                    this.saveToStorage();
+                },
+
+                // 分组管理
+                openGroupManager() {
+                    this.showGroupManagerModal = true;
+                    this.newGroupName = '';
+                    this.editingGroupName = '';
+                },
+                createGroup() {
+                    const name = this.newGroupName.trim();
+                    if (!name) {
+                        this.showToast('分组名称不能为空', 'error');
+                        return;
+                    }
+                    if (name === '默认' || name === '未分组') {
+                        this.showToast('“默认”是系统保留分组名称', 'error');
+                        return;
+                    }
+                    if (this.groups.includes(name)) {
+                        this.showToast('分组已存在', 'error');
+                        return;
+                    }
+                    const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#ef4444'];
+                    this.groupMeta.push({
+                        name,
+                        color: colors[this.groupMeta.length % colors.length],
+                        order: this.groupMeta.length,
+                        collapsed: false
+                    });
+                    this.groups.push(name);
+                    this.normalizeGroupMetaOrder();
+                    this.newGroupName = '';
+                    this.saveToStorage();
+                    this.showToast(`分组"${name}"已创建`, 'success');
+                },
+                startEditGroup(groupName) {
+                    this.editingGroupName = groupName;
+                    this.editingGroupDraft = groupName;
+                },
+                saveEditGroup() {
+                    const oldName = this.editingGroupName;
+                    const newName = this.editingGroupDraft.trim();
+                    if (!newName) {
+                        this.showToast('分组名称不能为空', 'error');
+                        return;
+                    }
+                    if (newName === '默认' || newName === '未分组') {
+                        this.showToast('“默认”是系统保留分组名称', 'error');
+                        return;
+                    }
+                    if (newName !== oldName && this.groups.includes(newName)) {
+                        this.showToast('分组名称已存在', 'error');
+                        return;
+                    }
+                    // 更新所有邮箱的分组
+                    this.mailboxes.forEach(m => {
+                        if (m.group === oldName) {
+                            m.group = newName;
+                        }
+                    });
+                    // 更新元数据
+                    const meta = this.groupMeta.find(g => g.name === oldName);
+                    if (meta) {
+                        meta.name = newName;
+                    }
+                    // 更新 groups 列表
+                    const index = this.groups.indexOf(oldName);
+                    if (index !== -1) {
+                        this.groups[index] = newName;
+                    }
+                    this.editingGroupName = '';
+                    this.editingGroupDraft = '';
+                    this.saveToStorage();
+                    this.showToast(`分组已重命名为"${newName}"`, 'success');
+                },
+                cancelEditGroup() {
+                    this.editingGroupName = '';
+                    this.editingGroupDraft = '';
+                },
+                canMoveGroup(groupName, direction) {
+                    const index = this.orderedCustomGroups.indexOf(groupName);
+                    if (index === -1) {
+                        return false;
+                    }
+                    return direction === 'up' ? index > 0 : index < this.orderedCustomGroups.length - 1;
+                },
+                moveGroup(groupName, direction) {
+                    if (!this.canMoveGroup(groupName, direction)) {
+                        return;
+                    }
+                    const orderedGroups = [...this.orderedCustomGroups];
+                    const currentIndex = orderedGroups.indexOf(groupName);
+                    const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
+                    [orderedGroups[currentIndex], orderedGroups[targetIndex]] = [orderedGroups[targetIndex], orderedGroups[currentIndex]];
+                    orderedGroups.forEach((name, index) => {
+                        this.ensureGroupMeta(name, index).order = index;
+                    });
+                    const defaultMeta = this.groupMeta.find(g => g.name === '默认');
+                    if (defaultMeta) {
+                        defaultMeta.order = orderedGroups.length;
+                    }
+                    this.saveToStorage();
+                    this.showToast(`分组"${groupName}"已${direction === 'up' ? '上移' : '下移'}`, 'success');
+                },
+                deleteGroup(groupName) {
+                    const count = this.mailboxes.filter(m => m.group === groupName).length;
+                    if (count > 0) {
+                        this.showToast(`分组"${groupName}"还有 ${count} 个邮箱，无法删除`, 'error');
+                        return;
+                    }
+                    this.showConfirmDialog(
+                        'warning',
+                        '删除分组',
+                        `确定要删除分组"${groupName}"吗？`,
+                        '删除',
+                        () => {
+                            this.groupMeta = this.groupMeta.filter(g => g.name !== groupName);
+                            this.groups = this.groups.filter(g => g !== groupName);
+                            this.normalizeGroupMetaOrder();
+                            this.saveToStorage();
+                            this.showToast(`分组"${groupName}"已删除`, 'success');
+                        }
+                    );
+                },
+                toggleGroupCollapse(groupName) {
+                    let meta = this.groupMeta.find(g => g.name === groupName);
+                    if (!meta) {
+                        meta = { name: groupName, color: '#6366f1', order: 999, collapsed: false };
+                        this.groupMeta.push(meta);
+                    }
+                    meta.collapsed = !meta.collapsed;
+                    this.saveToStorage();
+                },
+                getGroupMailboxCount(groupName) {
+                    return this.mailboxes.filter(m => this.getGroupDisplayName(m.group) === groupName).length;
+                },
+
+                // 邮箱改分组
+                openChangeGroupDropdown(mailbox) {
+                    this.changingGroupMailbox = mailbox;
+                    this.showChangeGroupDropdown = true;
+                },
+                changeMailboxGroup(mailboxOrNewGroup, newGroup) {
+                    // 兼容两种调用方式：
+                    // 1. changeMailboxGroup(mailbox, newGroup) - 从内联下拉菜单调用
+                    // 2. changeMailboxGroup(newGroup) - 从全屏弹窗调用
+                    let targetMailbox, targetGroup;
+
+                    if (typeof mailboxOrNewGroup === 'string') {
+                        // 旧方式：从全屏弹窗调用
+                        targetMailbox = this.changingGroupMailbox;
+                        targetGroup = mailboxOrNewGroup;
+                    } else {
+                        // 新方式：从内联下拉菜单调用
+                        targetMailbox = mailboxOrNewGroup;
+                        targetGroup = newGroup;
+                    }
+
+                    if (targetMailbox) {
+                        const normalizedGroup = this.normalizeGroupName(targetGroup);
+                        targetMailbox.group = normalizedGroup;
+                        this.updateGroups();
+                        this.saveToStorage();
+                        this.showToast(`分组已更新为"${this.getGroupDisplayName(normalizedGroup)}"`, 'success');
+                    }
+                    this.showChangeGroupDropdown = false;
+                    this.changingGroupMailbox = null;
+                },
+
+                // 视图切换
+                switchViewMode(mode) {
+                    this.currentViewMode = mode;
+                    this.saveToStorage();
+                },
+
+                // API类型检测
+                async detectApiType(mailbox) {
+                    if (!mailbox) {
+                        return;
+                    }
+
+                    const mailboxKey = this.normalizeEmail(mailbox.email) || mailbox.email;
+                    const currentApiType = this.normalizeApiType(mailbox.apiType);
+                    if (currentApiType === 'graph' || currentApiType === 'imap') {
+                        return;
+                    }
+                    if (mailboxKey && this.pendingApiTypeDetections.has(mailboxKey)) {
+                        return;
+                    }
+
+                    if (mailboxKey) {
+                        this.pendingApiTypeDetections.add(mailboxKey);
+                    }
+
+                    mailbox.apiType = 'detecting';
+                    this.saveToStorage();
+
+                    try {
+                        const result = await this.apiCall('/token-info', {
+                            email: mailbox.email,
+                            client_id: mailbox.client_id,
+                            refresh_token: mailbox.refresh_token,
+                            password: this.settings.apiPassword
+                        });
+                        const primaryMode = result?.tokenInfo?.primaryMode || result?.primary_mode || result?.primaryMode || 'unknown';
+                        mailbox.apiType = this.normalizeApiType(primaryMode);
+                        this.saveToStorage();
+                    } catch (err) {
+                        console.error(`检测邮箱 ${mailbox.email} 类型失败:`, err);
+                        mailbox.apiType = 'unknown';
+                        this.saveToStorage();
+                    } finally {
+                        if (mailboxKey) {
+                            this.pendingApiTypeDetections.delete(mailboxKey);
+                        }
+                    }
+                },
+                async refreshRT(mailbox) {
+                    if (!mailbox) {
+                        return;
+                    }
+                    try {
+                        const result = await this.apiCall('/token-refresh', {
+                            email: mailbox.email,
+                            client_id: mailbox.client_id,
+                            refresh_token: mailbox.refresh_token,
+                            password: this.settings.apiPassword
+                        });
+                        this.applyTokenInfoToMailbox(mailbox.email, result?.token_info);
+                        this.showToast(`已刷新 ${mailbox.email} 的 RT`, 'success');
+                    } catch (err) {
+                        const requiresReauth = /re-authorization required|reauthorization required|invalid_grant|AADSTS70008|AADSTS700082/i.test(err.message || '');
+                        if (requiresReauth) {
+                            this.applyTokenInfoToMailbox(mailbox.email, {
+                                rt_was_refreshed: false,
+                                rt_reauth_required: true
+                            });
+                        }
+                        this.showToast('刷新 RT 失败: ' + err.message, 'error');
+                    }
+                },
+                async detectAllApiTypes() {
+                    const pendingMailboxes = this.mailboxes.filter(mailbox => {
+                        const apiType = this.normalizeApiType(mailbox.apiType);
+                        return apiType === 'unknown' || apiType === 'detecting';
+                    });
+                    if (pendingMailboxes.length === 0) {
+                        this.showToast('没有待检测的邮箱', 'info');
+                        return;
+                    }
+
+                    await Promise.all(pendingMailboxes.map(mailbox => this.detectApiType(mailbox)));
+
+                    const successCount = pendingMailboxes.filter(mailbox =>
+                        mailbox.apiType === 'graph' || mailbox.apiType === 'imap'
+                    ).length;
+                    const failedCount = pendingMailboxes.length - successCount;
+                    if (failedCount > 0) {
+                        this.showToast(`检测完成：成功 ${successCount} 个，失败 ${failedCount} 个`, successCount > 0 ? 'info' : 'error');
+                        return;
+                    }
+                    this.showToast(`检测完成：成功 ${successCount} 个`, 'success');
+                },
+
+                // 邮件管理
+                async loadEmails() {
+                    if (!this.selectedMailbox || this.batchDeleting) return;
+                    const requestMailbox = this.selectedMailbox;
+                    const requestContext = {
+                        email: requestMailbox.email,
+                        folder: this.selectedFolder
+                    };
+                    this.cancelBatchMode();
+                    this.loading = true;
+                    try {
+                        const data = await this.apiCall('/mail-all', {
+                            email: requestMailbox.email,
+                            client_id: requestMailbox.client_id,
+                            refresh_token: requestMailbox.refresh_token,
+                            mailbox: requestContext.folder,
+                            password: this.settings.apiPassword
+                        });
+                        // 邮箱或文件夹已切换，丢弃过期响应
+                        if (this.selectedMailbox?.email !== requestContext.email || this.selectedFolder !== requestContext.folder) return;
+                        this.emails = Array.isArray(data) ? data : [];
+                        this.lastLoadedContext = requestContext;
+                        this.showToast(`加载了 ${this.emails.length} 封邮件`, 'success');
+                    } catch (err) {
+                        if (this.selectedMailbox?.email !== requestContext.email || this.selectedFolder !== requestContext.folder) return;
+                        this.showToast('加载失败: ' + err.message, 'error');
+                        this.emails = [];
+                    } finally {
+                        if (this.selectedMailbox?.email === requestContext.email && this.selectedFolder === requestContext.folder) {
+                            this.loading = false;
+                        }
+                    }
+                },
+                selectEmail(email) {
+                    this.selectedEmail = email;
+                    this.showEmailModal = true;
+                },
+                async deleteEmail(email) {
+                    if (!email || !this.selectedMailbox) return;
+                    if (this.batchDeleting) return;
+
+                    this.showConfirmDialog(
+                        'danger',
+                        '删除邮件',
+                        `确定要删除来自 ${email.send || '未知发件人'} 的邮件"${email.subject || '(无主题)'}"吗？`,
+                        '删除',
+                        async () => {
+                            // 保存邮件对象和原索引，用于失败回滚
+                            const emailIndex = this.emails.findIndex(item => item.id === email.id);
+                            if (emailIndex === -1) return;
+
+                            const backupEmail = this.emails[emailIndex];
+                            const wasSelected = this.selectedEmails.has(email.id);
+                            const deleteMessageId = email.mode === 'graph' ? email.id : (email.messageId || email.id);
+
+                            // 立即从数组移除（乐观更新）
+                            this.emails.splice(emailIndex, 1);
+                            this.selectedEmails.delete(email.id);
+
+                            // 如果删除的是当前查看邮件，关闭详情弹窗
+                            if (this.selectedEmail?.id === email.id) {
+                                this.showEmailModal = false;
+                                this.selectedEmail = null;
+                            }
+
+                            try {
+                                const result = await this.apiCall('/delete-mail', {
+                                    email: this.selectedMailbox.email,
+                                    client_id: this.selectedMailbox.client_id,
+                                    refresh_token: this.selectedMailbox.refresh_token,
+                                    message_id: deleteMessageId,
+                                    mode: email.mode || 'graph',
+                                    mailbox: this.selectedFolder,
+                                    password: this.settings.apiPassword
+                                });
+
+                                // 检查返回结果，失败时回滚
+                                if (result?.success === false) {
+                                    this.emails.splice(emailIndex, 0, backupEmail);
+                                    if (this.batchMode && wasSelected) {
+                                        this.selectedEmails.add(email.id);
+                                    }
+                                    this.showToast('删除失败: ' + (result.error || '未知错误'), 'error');
+                                    return;
+                                }
+
+                                // 成功时维持现状，不调用 loadEmails()
+                                this.showToast('邮件已删除', 'success');
+                            } catch (err) {
+                                // 网络或其他错误时回滚
+                                this.emails.splice(emailIndex, 0, backupEmail);
+                                if (this.batchMode && wasSelected) {
+                                    this.selectedEmails.add(email.id);
+                                }
+                                this.showToast('删除失败: ' + err.message, 'error');
+                            }
+                        }
+                    );
+                },
+
+                // 批量删除相关方法
+                toggleEmailSelection(emailId) {
+                    if (this.batchDeleting) return;
+                    if (this.selectedEmails.has(emailId)) {
+                        this.selectedEmails.delete(emailId);
+                    } else {
+                        this.selectedEmails.add(emailId);
+                    }
+                },
+                toggleSelectAll() {
+                    if (this.batchDeleting) return;
+                    const allIds = this.emails.map(e => e.id);
+                    const allSelected = allIds.every(id => this.selectedEmails.has(id));
+                    if (allSelected) {
+                        allIds.forEach(id => this.selectedEmails.delete(id));
+                    } else {
+                        allIds.forEach(id => this.selectedEmails.add(id));
+                    }
+                },
+                cancelBatchMode() {
+                    this.selectedEmails.clear();
+                    this.batchMode = false;
+                },
+                async batchDelete() {
+                    if (this.batchDeleting || this.selectedEmails.size === 0 || !this.selectedMailbox) return;
+
+                    this.showConfirmDialog(
+                        'danger',
+                        '批量删除邮件',
+                        `确定要删除选中的 ${this.selectedEmails.size} 封邮件吗？此操作无法撤销。`,
+                        '删除',
+                        async () => {
+                            const selectedIds = Array.from(this.selectedEmails);
+                            const requestMailbox = this.selectedMailbox;
+                            const requestFolder = this.selectedFolder;
+                            const requestPassword = this.settings.apiPassword;
+                            const backups = this.emails
+                                .map((email, index) => ({ email, index }))
+                                .filter(item => selectedIds.includes(item.email.id));
+
+                            this.batchDeleting = true;
+
+                            // 乐观更新：立即移除所有选中邮件
+                            this.emails = this.emails.filter(email => !this.selectedEmails.has(email.id));
+                            if (this.selectedEmail && selectedIds.includes(this.selectedEmail.id)) {
+                                this.showEmailModal = false;
+                                this.selectedEmail = null;
+                            }
+
+                            try {
+                                const failedBackups = [];
+                                const chunkSize = 5; // 每批最多并发5个
+
+                                for (let i = 0; i < backups.length; i += chunkSize) {
+                                    const chunk = backups.slice(i, i + chunkSize);
+                                    const settled = await Promise.allSettled(
+                                        chunk.map(({ email }) => {
+                                            const deleteMessageId = email.mode === 'graph' ? email.id : (email.messageId || email.id);
+                                            return this.apiCall('/delete-mail', {
+                                                email: requestMailbox.email,
+                                                client_id: requestMailbox.client_id,
+                                                refresh_token: requestMailbox.refresh_token,
+                                                message_id: deleteMessageId,
+                                                mode: email.mode || 'graph',
+                                                mailbox: requestFolder,
+                                                password: requestPassword
+                                            });
+                                        })
+                                    );
+
+                                    settled.forEach((result, idx) => {
+                                        const backup = chunk[idx];
+                                        if (result.status === 'rejected' || result.value?.success === false) {
+                                            failedBackups.push(backup);
+                                        }
+                                    });
+                                }
+
+                                // 回滚失败的邮件（按原顺序插回）
+                                if (failedBackups.length > 0) {
+                                    failedBackups
+                                        .sort((a, b) => a.index - b.index)
+                                        .forEach(({ email, index }) => {
+                                            this.emails.splice(Math.min(index, this.emails.length), 0, email);
+                                        });
+
+                                    this.showToast(
+                                        `成功删除 ${selectedIds.length - failedBackups.length} 封，失败 ${failedBackups.length} 封`,
+                                        'warning'
+                                    );
+                                } else {
+                                    this.showToast(`成功删除 ${selectedIds.length} 封邮件`, 'success');
+                                }
+                            } catch (err) {
+                                // 网络或其他错误，回滚所有邮件
+                                backups
+                                    .sort((a, b) => a.index - b.index)
+                                    .forEach(({ email, index }) => {
+                                        this.emails.splice(Math.min(index, this.emails.length), 0, email);
+                                    });
+                                this.showToast('批量删除失败: ' + err.message, 'error');
+                            } finally {
+                                this.selectedEmails.clear();
+                                this.batchDeleting = false;
+                                this.batchMode = false;
+                            }
+                        }
+                    );
+                },
+
+                // 发送邮件
+                async sendEmail() {
+                    if (!this.selectedMailbox || !this.compose.to) {
+                        this.showToast('请填写收件人', 'error');
+                        return;
+                    }
+                    if (!this.compose.subject.trim()) {
+                        this.showToast('请填写邮件主题', 'error');
+                        return;
+                    }
+                    if (!this.compose.content.trim()) {
+                        this.showToast('请填写邮件内容', 'error');
+                        return;
+                    }
+                    this.sending = true;
+                    this.sendResult = null;
+                    try {
+                        const payload = {
+                            email: this.selectedMailbox.email,
+                            client_id: this.selectedMailbox.client_id,
+                            refresh_token: this.selectedMailbox.refresh_token,
+                            to: this.compose.to,
+                            subject: this.compose.subject,
+                            password: this.settings.apiPassword
+                        };
+                        if (this.compose.contentType === 'html') {
+                            payload.html = this.compose.content;
+                        } else {
+                            payload.text = this.compose.content;
+                        }
+                        const result = await this.apiCall('/send-mail', payload);
+                        this.sendResult = { success: true, ...result };
+                        this.showToast('邮件发送成功', 'success');
+                    } catch (err) {
+                        this.sendResult = { success: false, error: err.message };
+                        this.showToast('发送失败: ' + err.message, 'error');
+                    } finally {
+                        this.sending = false;
+                    }
+                },
+
+                // 批量导入
+                parseBatchInput() {
+                    const lines = this.batchInput.trim().split('\n').filter(l => l.trim());
+                    let added = 0;
+                    let errorCount = 0;
+                    let format1Count = 0;
+                    let format2Count = 0;
+                    let existingDuplicateCount = 0;
+                    let batchDuplicateCount = 0;
+                    const existingEmailSet = new Set(this.mailboxes.map(mailbox => this.normalizeEmail(mailbox.email)).filter(Boolean));
+                    const importedEmailSet = new Set();
+                    const looksLikeClientId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+                    const looksLikeRefreshToken = value => value.length > 100 || value.startsWith('M.') || /[!*]/.test(value);
+                    lines.forEach(line => {
+                        const parts = line.split(this.separator).map(p => p.trim());
+                        if (parts.length >= 4) {
+                            const email = parts[0];
+                            const password = parts[1];
+                            const field3 = parts[2];
+                            const field4 = parts[3];
+                            const thirdLooksClientId = looksLikeClientId(field3);
+                            const fourthLooksClientId = looksLikeClientId(field4);
+                            const thirdLooksRefreshToken = looksLikeRefreshToken(field3);
+                            const fourthLooksRefreshToken = looksLikeRefreshToken(field4);
+                            let client_id = '';
+                            let refresh_token = '';
+
+                            if (thirdLooksClientId && fourthLooksRefreshToken) {
+                                client_id = field3;
+                                refresh_token = field4;
+                                format1Count++;
+                            } else if (fourthLooksClientId && thirdLooksRefreshToken) {
+                                client_id = field4;
+                                refresh_token = field3;
+                                format2Count++;
+                            } else if (thirdLooksRefreshToken && !fourthLooksRefreshToken) {
+                                client_id = field4;
+                                refresh_token = field3;
+                                format2Count++;
+                            } else {
+                                client_id = field3;
+                                refresh_token = field4;
+                                format1Count++;
+                            }
+
+                            if (email && client_id && refresh_token) {
+                                const mailbox = this.normalizeMailboxData({
+                                    email,
+                                    password,
+                                    client_id,
+                                    refresh_token,
+                                    apiType: 'unknown'
+                                }, this.batchGroup || '默认');
+                                const emailKey = this.normalizeEmail(mailbox.email);
+                                if (!emailKey) {
+                                    errorCount++;
+                                    return;
+                                }
+                                if (existingEmailSet.has(emailKey)) {
+                                    existingDuplicateCount++;
+                                    return;
+                                }
+                                if (importedEmailSet.has(emailKey)) {
+                                    batchDuplicateCount++;
+                                    return;
+                                }
+                                importedEmailSet.add(emailKey);
+                                this.mailboxes.push(mailbox);
+                                added++;
+                            }
+                        } else {
+                            errorCount++;
+                        }
+                    });
+                    if (added > 0) {
+                        this.updateGroups();
+                        this.saveToStorage();
+                        this.batchResult = `成功添加 ${added} 个邮箱`;
+                        if (format1Count > 0 && format2Count > 0) {
+                            this.batchResult += `（格式1: ${format1Count} 个，格式2: ${format2Count} 个）`;
+                        } else if (format1Count > 0) {
+                            this.batchResult += '（格式1）';
+                        } else if (format2Count > 0) {
+                            this.batchResult += '（格式2）';
+                        }
+                        if (errorCount > 0) {
+                            this.batchResult += `，忽略 ${errorCount} 行格式错误`;
+                        }
+                        if (existingDuplicateCount > 0) {
+                            this.batchResult += `，跳过 ${existingDuplicateCount} 个已存在邮箱`;
+                        }
+                        if (batchDuplicateCount > 0) {
+                            this.batchResult += `，跳过 ${batchDuplicateCount} 个同批重复邮箱`;
+                        }
+                        this.batchInput = '';
+                        this.showToast(this.batchResult, 'success');
+                        this.detectAllApiTypes();
+                    } else {
+                        const details = [];
+                        if (existingDuplicateCount > 0) {
+                            details.push(`已存在 ${existingDuplicateCount} 个`);
+                        }
+                        if (batchDuplicateCount > 0) {
+                            details.push(`同批重复 ${batchDuplicateCount} 个`);
+                        }
+                        if (errorCount > 0) {
+                            details.push(`格式错误 ${errorCount} 行`);
+                        }
+                        this.batchResult = details.length > 0
+                            ? `未添加新邮箱（${details.join('，')}）`
+                            : '未能解析任何邮箱，请检查格式';
+                        this.showToast(this.batchResult, details.length > 0 ? 'info' : 'error');
+                    }
+                },
+                handleDrop(e) {
+                    const file = e.dataTransfer.files[0];
+                    if (file && (file.type === 'text/plain' || file.name.endsWith('.txt'))) {
+                        const reader = new FileReader();
+                        reader.onload = ev => this.batchInput = ev.target.result;
+                        reader.readAsText(file);
+                    }
+                },
+
+                // 凭据查看
+                viewCredentials(mailbox) {
+                    this.viewingMailbox = mailbox;
+                    this.showCredentialsModal = true;
+                },
+
+                // 设置
+                saveSettings() {
+                    this.saveToStorage();
+                    this.showToast('设置已保存', 'success');
+                },
+
+                // 数据管理
+                exportAllData() {
+                    const data = JSON.stringify({ mailboxes: this.mailboxes, settings: this.settings }, null, 2);
+                    const blob = new Blob([data], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'easy-outlook-backup.json';
+                    a.click();
+                    this.showToast('数据已导出', 'success');
+                },
+                clearAllData() {
+                    this.showConfirmDialog(
+                        'danger',
+                        '清空所有数据',
+                        '确定要清空所有数据吗？这将删除所有邮箱配置和缓存数据，且无法恢复！',
+                        '清空',
+                        () => {
+                            [
+                                'mailboxes',
+                                'apiBaseUrl',
+                                'apiPassword',
+                                'mailGroupMeta',
+                                'mailViewMode'
+                            ].forEach(key => localStorage.removeItem(key));
+                            this.mailboxes = [];
+                            this.clearSelectedMailbox();
+                            this.groups = [];
+                            this.groupMeta = [];
+                            this.currentViewMode = 'list';
+                            this.settings.apiBaseUrl = '';
+                            this.settings.apiPassword = '';
+                            this.showToast('数据已清空', 'success');
+                        }
+                    );
+                },
+                exportMailboxes() {
+                    const text = this.mailboxes.map(m =>
+                        `${m.email}${this.separator}${m.password || ''}${this.separator}${m.refresh_token}${this.separator}${m.client_id}`
+                    ).join('\n');
+                    const blob = new Blob([text], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'mailboxes.txt';
+                    a.click();
+                    this.showToast('邮箱已导出', 'success');
+                },
+
+                // 工具函数
+                formatDate(date) {
+                    if (!date) return '';
+                    const d = new Date(date);
+                    return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+                },
+                formatDateTime(date) {
+                    if (!date) return '';
+                    return new Date(date).toLocaleString('zh-CN');
+                },
+                showToast(message, type = 'info') {
+                    this.toast = { show: true, message, type };
+                    setTimeout(() => this.toast.show = false, 3000);
+                },
+                copyToClipboard(text) {
+                    navigator.clipboard.writeText(text);
+                    this.showToast('已复制到剪贴板', 'success');
+                },
+                copyAllCredentials() {
+                    if (!this.viewingMailbox) return;
+                    const separator = '----';
+                    const credentials = [
+                        this.viewingMailbox.email,
+                        this.viewingMailbox.password || '',
+                        this.viewingMailbox.client_id,
+                        this.viewingMailbox.refresh_token
+                    ].join(separator);
+                    navigator.clipboard.writeText(credentials);
+                    this.showToast('已复制全部凭据', 'success');
+                },
+                // 自定义确认对话框
+                showConfirmDialog(type, title, message, confirmText, onConfirm) {
+                    this.confirmModal = {
+                        type,
+                        title,
+                        message,
+                        confirmText,
+                        onConfirm
+                    };
+                    this.showConfirmModal = true;
+                },
+                confirmAction() {
+                    if (this.confirmModal.onConfirm) {
+                        this.confirmModal.onConfirm();
+                    }
+                    this.showConfirmModal = false;
+                },
+                cancelConfirm() {
+                    this.showConfirmModal = false;
+                }
+            };
+        }
+    </script>
+</body>
+</html>
